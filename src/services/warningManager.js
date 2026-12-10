@@ -9,16 +9,24 @@ async function issueWarning(guild, user, moderatorId, reason, client) {
     reason
   );
 
+  console.log(
+    `[WARNING SYSTEM] ${user.tag}: ${warnings.length}/3 warnings`
+  );
+
   let banned = false;
   let banError = null;
 
   if (warnings.length >= 3) {
+    console.log(`[WARNING SYSTEM] Attempting permanent ban for ${user.tag}`);
+
     try {
       await guild.members.ban(user.id, {
-        reason: `Automatic ban: reached 3 warnings. Latest violation: ${reason}`
+        reason: `Automatic permanent ban: reached 3 warnings. Latest violation: ${reason}`
       });
 
       banned = true;
+
+      console.log(`[WARNING SYSTEM] BAN SUCCESS: ${user.tag}`);
 
       await log(
         client,
@@ -27,9 +35,11 @@ async function issueWarning(guild, user, moderatorId, reason, client) {
     } catch (error) {
       banError = error.message;
 
+      console.error(`[WARNING SYSTEM] BAN FAILED: ${user.tag}`, error);
+
       await log(
         client,
-        `BAN FAILED: ${user.tag} (${user.id}) reached ${warnings.length} warnings. Error: ${error.message}`
+        `BAN FAILED: ${user.tag} (${user.id}). Error: ${error.message}`
       );
     }
   }
@@ -38,3 +48,4 @@ async function issueWarning(guild, user, moderatorId, reason, client) {
 }
 
 module.exports = { issueWarning };
+
