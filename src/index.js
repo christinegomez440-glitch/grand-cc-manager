@@ -1,6 +1,7 @@
 const { Client, GatewayIntentBits, Events, EmbedBuilder } = require('discord.js');
 const config = require('./config');
-const { addWarning, getWarnings } = require('./services/storage');
+const { getWarnings } = require('./services/storage');
+const { issueWarning } = require('./services/warningManager');
 const { handleMessage } = require('./services/moderation');
 const { log } = require('./services/logging');
 
