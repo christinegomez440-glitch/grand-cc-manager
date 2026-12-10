@@ -33,8 +33,10 @@ function hasAllowedDomain(text, allowed = []) {
 async function issueAutoWarning(message, reason, policy) {
   if (policy.delete_message) {
     try {
-      await message.delete();
-    } catch {}
+  await message.delete();
+} catch (error) {
+  console.error('Message deletion failed:', error);
+}
   }
 
   if (policy.warn) {
