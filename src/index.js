@@ -1,0 +1,104 @@
+const { Client, GatewayIntentBits, Events, EmbedBuilder } = require('discord.js');
+const config = require('./config');
+const { addWarning, getWarnings } = require('./services/storage');
+const { handleMessage } = require('./services/moderation');
+const { log } = require('./services/logging');
+
+if (config.ownerIds.length < 1 || config.ownerIds.some(id => !/^\d{17,20}$/.test(id))) {
+  throw new Error('Set OWNER_IDS to one or more valid Discord user IDs in FadeHost environment variables.');
+}
+
+const client = new Client({
+  intents: [
+    GatewayIntentBits.Guilds,
+    GatewayIntentBits.GuildMembers,
+    GatewayIntentBits.GuildMessages,
+    GatewayIntentBits.MessageContent
+  ]
+});
+
+client.once(Events.ClientReady, readyClient => {
+  console.log(`Logged in as ${readyClient.user.tag}`);
+  console.log(`Management command allowlist contains ${config.ownerIds.length} user(s).`);
+});
+
+client.on(Events.MessageCreate, message => {
+  handleMessage(message).catch(error => console.error('Moderation error:', error));
+});
+
+client.on(Events.InteractionCreate, async interaction => {
+  if (!interaction.isChatInputCommand()) return;
+
+  // Only the IDs in OWNER_IDS may execute any management command.
+  if (!config.ownerIds.includes(interaction.user.id)) {
+    return interaction.reply({ content: 'You are not authorised to use this bot command.', ephemeral: true }).catch(() => {});
+  }
+
+  try {
+    const { commandName } = interaction;
+    if (commandName === 'ping') {
+      return interaction.reply({ content: 'Grand CC Manager is online.', ephemeral: true });
+    }
+
+    if (commandName === 'kick' || commandName === 'ban' || commandName === 'mute') {
+      const user = interaction.options.getUser('member', true);
+      const reason = interaction.options.getString('reason', true);
+      const member = await interaction.guild.members.fetch(user.id);
+
+      if (user.id === interaction.user.id || user.id === client.user.id) {
+        return interaction.reply({ content: 'You cannot moderate yourself or the bot.', ephemeral: true });
+      }
+      if (!member.moderatable && commandName !== 'kick' && commandName !== 'ban') {
+        return interaction.reply({ content: 'I cannot moderate this member. Check my role position and permissions.', ephemeral: true });
+      }
+
+      if (commandName === 'kick') await member.kick(reason);
+      if (commandName === 'ban') await interaction.guild.members.ban(user.id, { reason });
+      if (commandName === 'mute') {
+        const minutes = interaction.options.getInteger('minutes', true);
+        if (!member.moderatable) return interaction.reply({ content: 'I cannot timeout this member. Check my role position and permissions.', ephemeral: true });
+        await member.timeout(minutes * 60 * 1000, reason);
+      }
+      await log(client, `${commandName.toUpperCase()}: ${user.tag} (${user.id}) by ${interaction.user.tag}. Reason: ${reason}`);
+      const actionPast = commandName === 'mute' ? 'timed out' : (commandName === 'kick' ? 'kicked' : 'banned');
+      return interaction.reply({ content: `${user.tag} was ${actionPast} successfully. Reason: ${reason}`, ephemeral: true });
+    }
+
+    if (commandName === 'warn') {
+      const user = interaction.options.getUser('member', true);
+      const reason = interaction.options.getString('reason', true);
+      const warnings = addWarning(interaction.guildId, user.id, interaction.user.id, reason);
+      await log(client, `WARNING: ${user.tag} (${user.id}) by ${interaction.user.tag}. Reason: ${reason}. Total: ${warnings.length}`);
+      return interaction.reply({ content: `Warning issued to ${user.tag}. Total warnings: ${warnings.length}.`, ephemeral: true });
+    }
+
+    if (commandName === 'warnings') {
+      const user = interaction.options.getUser('member', true);
+      const warnings = getWarnings(interaction.guildId, user.id);
+      const description = warnings.length
+        ? warnings.slice(-10).map((w, i) => `${i + 1}. ${w.reason} — ${w.createdAt}`).join('\n')
+        : 'No warnings recorded.';
+      return interaction.reply({ content: `Warnings for ${user.tag}:\n${description}`, ephemeral: true });
+    }
+
+    if (commandName === 'broadcast') {
+      const channel = interaction.options.getChannel('channel', true);
+      const message = interaction.options.getString('message', true);
+      if (!channel.isTextBased() || !channel.send) {
+        return interaction.reply({ content: 'Choose a text channel.', ephemeral: true });
+      }
+      await channel.send({ content: message });
+      return interaction.reply({ content: `Broadcast sent to ${channel}.`, ephemeral: true });
+    }
+
+    return interaction.reply({ content: 'This command is not implemented yet.', ephemeral: true });
+  } catch (error) {
+    console.error(`Command error (${interaction.commandName}):`, error);
+    const response = { content: `Command failed: ${error.message}`, ephemeral: true };
+    if (interaction.replied || interaction.deferred) return interaction.followUp(response).catch(() => {});
+    return interaction.reply(response).catch(() => {});
+  }
+});
+
+client.on(Events.Error, error => console.error('Discord client error:', error));
+client.login(config.token);
