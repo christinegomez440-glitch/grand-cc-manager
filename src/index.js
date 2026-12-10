@@ -68,10 +68,49 @@ client.on(Events.InteractionCreate, async interaction => {
     if (commandName === 'warn') {
       const user = interaction.options.getUser('member', true);
       const reason = interaction.options.getString('reason', true);
-      const warnings = addWarning(interaction.guildId, user.id, interaction.user.id, reason);
-      await log(client, `WARNING: ${user.tag} (${user.id}) by ${interaction.user.tag}. Reason: ${reason}. Total: ${warnings.length}`);
-      return interaction.reply({ content: `Warning issued to ${user.tag}. Total warnings: ${warnings.length}.`, ephemeral: true });
-    }
+
+  if (user.id === interaction.user.id || user.id === client.user.id) {
+    return interaction.reply({
+      content: 'You cannot warn yourself or the bot.',
+      ephemeral: true
+    });
+  }
+
+  const result = await issueWarning(
+    interaction.guild,
+    user,
+    interaction.user.id,
+    reason,
+    client
+  );
+
+  const total = result.warnings.length;
+
+  await log(
+    client,
+    `WARNING: ${user.tag} (${user.id}) by ${interaction.user.tag}. Reason: ${reason}. Total: ${total}`
+  );
+
+  if (result.banned) {
+    return interaction.reply({
+      content: `${user.tag} received their third warning and has been permanently banned.`,
+      ephemeral: true
+    });
+  }
+
+  if (result.banError) {
+    return interaction.reply({
+      content: `Warning ${total} recorded for ${user.tag}, but the automatic ban failed. Check the moderation logs. Error: ${result.banError}`,
+      ephemeral: true
+    });
+  }
+
+  return interaction.reply({
+    content: `Warning ${total} of 3 issued to ${user.tag}.`,
+    ephemeral: true
+  });
+}
+
 
     if (commandName === 'warnings') {
       const user = interaction.options.getUser('member', true);
