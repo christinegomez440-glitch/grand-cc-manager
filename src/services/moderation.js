@@ -1,5 +1,6 @@
 const { Events } = require('discord.js');
 const { loadModerationRules } = require('./rules');
+const config = require('../config');
 const { addWarning } = require('./storage');
 const { log } = require('./logging');
 
@@ -35,6 +36,9 @@ async function issueAutoWarning(message, reason, policy) {
 
 async function handleMessage(message) {
   if (!message.guild || message.author.bot) return;
+
+  // Only moderate messages in our authorised Grand Mobile server.
+  if (message.guild.id !== config.guildId) return;
   const rules = loadModerationRules();
   const exemptUsers = rules.exempt_user_ids || [];
   const exemptRoles = rules.exempt_roles || [];
