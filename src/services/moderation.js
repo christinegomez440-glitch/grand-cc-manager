@@ -1,10 +1,20 @@
+
 const { loadModerationRules } = require('./rules');
-const config = require('../config');
 const { issueWarning } = require('./warningManager');
 const { log } = require('./logging');
 
+function extractUrls(text) {
+  return text.match(
+    /(?:https?:\/\/|www\.)[^\s]+|(?<![@\w.-])(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}(?:\/[^\s]*)?/gi
+  ) || [];
+}
+
+function cleanUrl(raw) {
+  return raw.replace(/[),.!?;:'"]+$/g, '');
+}
+
 function hasUrl(text) {
-  return /(https?:\/\/|www\.)\S+/i.test(text);
+  return extractUrls(text).length > 0;
 }
 
 function hasInvite(text) {
@@ -12,31 +22,56 @@ function hasInvite(text) {
 }
 
 function hasAllowedDomain(text, allowed = []) {
-  const matches = text.match(/https?:\/\/[^\s]+|www\.[^\s]+/gi) || [];
+  const matches = extractUrls(text);
   if (!matches.length) return false;
 
   return matches.every(raw => {
     try {
+      const url = cleanUrl(raw);
       const hostname = new URL(
-        raw.startsWith('www.') ? `https://${raw}` : raw
+        url.startsWith('www.') || !/^https?:\/\//i.test(url)
+          ? `https://${url}`
+          : url
       ).hostname.toLowerCase();
 
-      return allowed.some(domain =>
-        hostname === domain || hostname.endsWith(`.${domain}`)
-      );
+      return allowed.some(domain => {
+        const cleanDomain = domain.toLowerCase().trim();
+        return cleanDomain &&
+          (hostname === cleanDomain ||
+           hostname.endsWith(`.${cleanDomain}`));
+      });
     } catch {
       return false;
     }
   });
 }
 
+function containsBlockedLanguage(text, blockedWords = []) {
+  const normalised = text.toLowerCase();
+
+  return blockedWords.some(word => {
+    if (typeof word !== 'string' || !word.trim()) return false;
+
+    const escaped = word.trim()
+      .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      .replace(/\s+/g, '\\s+');
+
+    const pattern = new RegExp(
+      `(^|[^\\p{L}\\p{N}_])${escaped}($|[^\\p{L}\\p{N}_])`,
+      'iu'
+    );
+
+    return pattern.test(normalised);
+  });
+}
+
 async function issueAutoWarning(message, reason, policy) {
   if (policy.delete_message) {
     try {
-  await message.delete();
-} catch (error) {
-  console.error('Message deletion failed:', error);
-}
+      await message.delete();
+    } catch (error) {
+      console.error('Message deletion failed:', error);
+    }
   }
 
   if (policy.warn) {
@@ -74,9 +109,12 @@ async function issueAutoWarning(message, reason, policy) {
 async function handleMessage(message) {
   if (!message.guild || message.author.bot) return;
 
-  if (message.guild.id !== config.guildId) return;
-
   const rules = loadModerationRules();
+
+  // Only moderate servers explicitly approved by the owner.
+  const approvedGuilds = rules.enabled_guild_ids || [];
+
+  if (!approvedGuilds.includes(message.guild.id)) return;
 
   const exemptUsers = rules.exempt_user_ids || [];
   const exemptRoles = rules.exempt_roles || [];
@@ -90,6 +128,7 @@ async function handleMessage(message) {
 
   const text = message.content || '';
 
+  // Link moderation
   const linkPolicy = rules.links || {};
 
   if (
@@ -106,6 +145,7 @@ async function handleMessage(message) {
     return;
   }
 
+  // Server advertising moderation
   const adPolicy = rules.server_advertising || {};
   const phrases = (adPolicy.detect_phrases || [])
     .map(x => x.toLowerCase());
@@ -121,8 +161,22 @@ async function handleMessage(message) {
       'Server advertising is not allowed.',
       adPolicy
     );
+    return;
+  }
+
+  // Abusive language moderation
+  const abusePolicy = rules.abusive_language || {};
+
+  if (
+    abusePolicy.enabled &&
+    containsBlockedLanguage(text, abusePolicy.blocked_words || [])
+  ) {
+    await issueAutoWarning(
+      message,
+      'Using prohibited abusive language.',
+      abusePolicy
+    );
   }
 }
 
 module.exports = { handleMessage };
-
