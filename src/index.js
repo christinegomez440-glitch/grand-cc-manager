@@ -1,4 +1,5 @@
 const { askGemini } = require('./services/ai');
+const { handleAiMessage } = require('./services/aiChat');
 const { Client, GatewayIntentBits, Events, EmbedBuilder } = require('discord.js');
 const config = require('./config');
 const { getWarnings } = require('./services/storage');
@@ -26,6 +27,12 @@ client.once(Events.ClientReady, readyClient => {
 
 client.on(Events.MessageCreate, message => {
   handleMessage(message).catch(error => console.error('Moderation error:', error));
+});
+
+client.on(Events.MessageCreate, message => {
+  handleAiMessage(message).catch(error =>
+    console.error('AI assistant error:', error)
+  );
 });
 
 client.on(Events.InteractionCreate, async interaction => {
