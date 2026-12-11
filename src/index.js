@@ -1,3 +1,4 @@
+const { askGemini } = require('./services/ai');
 const { Client, GatewayIntentBits, Events, EmbedBuilder } = require('discord.js');
 const config = require('./config');
 const { getWarnings } = require('./services/storage');
