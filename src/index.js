@@ -1,4 +1,3 @@
-const { askGemini } = require('./services/ai');
 const { handleAiMessage } = require('./services/aiChat');
 const { Client, GatewayIntentBits, Events, EmbedBuilder } = require('discord.js');
 const config = require('./config');
