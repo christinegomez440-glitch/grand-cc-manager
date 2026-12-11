@@ -1,5 +1,6 @@
 {
-  "description": "Edit this file to define the server's moderation policy. The bot only applies the switches and rules configured here.",
+  "description": "Moderation settings for approved servers only.",
+  "enabled_guild_ids": [],
   "links": {
     "enabled": true,
     "delete_message": true,
@@ -24,9 +25,14 @@
     "warn": true,
     "warn_message": "Server advertising is not allowed here."
   },
+  "abusive_language": {
+    "enabled": false,
+    "blocked_words": [],
+    "delete_message": true,
+    "warn": true,
+    "warn_message": "Abusive language is not allowed here. Please keep the chat respectful."
+  },
   "exempt_channels": [],
   "exempt_roles": [],
-  "exempt_user_ids": [],
-  "max_warnings_before_action": 0,
-  "action_at_warning_limit": "none"
+  "exempt_user_ids": []
 }
