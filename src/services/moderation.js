@@ -23,9 +23,10 @@ function containsOnlyGifLinks(text) {
   if (!urls.length) return false;
 
   const gifDomains = [
-    'tenor.com',
-    'giphy.com'
-  ];
+  'tenor.com',
+  'giphy.com',
+  'klipy.com'
+];
 
   return urls.every(raw => {
     try {
