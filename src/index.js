@@ -128,24 +128,64 @@ client.on(Events.InteractionCreate, async interaction => {
       return interaction.reply({ content: `Warnings for ${user.tag}:\n${description}`, ephemeral: true });
     }
 
+    
     if (commandName === 'broadcast') {
-      const channel = interaction.options.getChannel('channel', true);
-      const message = interaction.options.getString('message', true);
-      if (!channel.isTextBased() || !channel.send) {
-        return interaction.reply({ content: 'Choose a text channel.', ephemeral: true });
-      }
-      await channel.send({ content: message });
-      return interaction.reply({ content: `Broadcast sent to ${channel}.`, ephemeral: true });
+  const message = interaction.options.getString('message', true);
+  let channel;
+
+ if (interaction.inGuild()) {
+    channel = interaction.options.getChannel('channel');
+
+    if (!channel) {
+      return interaction.reply({
+        content: 'Please select a destination channel.',
+        ephemeral: true
+      });
+    }
+  } else {
+    const serverId = interaction.options.getString('server_id');
+    const channelId = interaction.options.getString('channel_id');
+
+    if (!serverId || !channelId) {
+      return interaction.reply({
+        content: 'Please provide both the destination server ID and channel ID.',
+        ephemeral: true
+      });
     }
 
-    return interaction.reply({ content: 'This command is not implemented yet.', ephemeral: true });
-  } catch (error) {
-    console.error(`Command error (${interaction.commandName}):`, error);
-    const response = { content: `Command failed: ${error.message}`, ephemeral: true };
-    if (interaction.replied || interaction.deferred) return interaction.followUp(response).catch(() => {});
-    return interaction.reply(response).catch(() => {});
+    const guild = await client.guilds.fetch(serverId).catch(() => null);
+
+    if (!guild) {
+      return interaction.reply({
+        content: 'I could not find that server. Check the server ID and make sure the bot is installed there.',
+        ephemeral: true
+      });
+    }
+
+    channel = await guild.channels.fetch(channelId).catch(() => null);
+
+    if (!channel || channel.guildId !== guild.id) {
+      return interaction.reply({
+        content: 'I could not find that channel in the selected server.',
+        ephemeral: true
+      });
+    }
   }
-});
+
+  if (!channel.isTextBased() || typeof channel.send !== 'function') {
+    return interaction.reply({
+      content: 'Choose a valid text channel.',
+      ephemeral: true
+    });
+  }
+
+  await channel.send({ content: message });
+
+  return interaction.reply({
+    content: `Broadcast successfully sent to #${channel.name}.`,
+    ephemeral: true
+  });
+}
 
 client.on(Events.Error, error => console.error('Discord client error:', error));
 client.login(config.token);
