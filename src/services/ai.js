@@ -1,4 +1,3 @@
-
 const { GoogleGenAI } = require('@google/genai');
 const fs = require('node:fs');
 const path = require('node:path');
