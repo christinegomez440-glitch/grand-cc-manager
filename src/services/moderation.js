@@ -158,6 +158,21 @@ async function handleMessage(message) {
   // Link moderation
   const linkPolicy = rules.links || {};
 
+  console.log('[GIF DEBUG]', {
+  content: message.content,
+  attachments: [...message.attachments.values()].map(a => ({
+    name: a.name,
+    contentType: a.contentType,
+    url: a.url
+  })),
+  embeds: message.embeds.map(e => ({
+    url: e.url,
+    provider: e.provider?.name,
+    image: e.image?.url,
+    video: e.video?.url
+  }))
+});
+  
   if (
     linkPolicy.enabled &&
     hasUrl(text) &&
