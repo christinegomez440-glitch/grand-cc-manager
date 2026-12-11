@@ -187,5 +187,27 @@ client.on(Events.InteractionCreate, async interaction => {
   });
 }
 
+    
+    return interaction.reply({
+      content: 'This command is not implemented yet.',
+      ephemeral: true
+    });
+
+  } catch (error) {
+    console.error(`Command error (${interaction.commandName}):`, error);
+
+    const response = {
+      content: `Command failed: ${error.message}`,
+      ephemeral: true
+    };
+
+    if (interaction.replied || interaction.deferred) {
+      return interaction.followUp(response).catch(() => {});
+    }
+
+    return interaction.reply(response).catch(() => {});
+  }
+});
+
 client.on(Events.Error, error => console.error('Discord client error:', error));
 client.login(config.token);
