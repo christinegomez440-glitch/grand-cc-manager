@@ -17,6 +17,32 @@ function hasUrl(text) {
   return extractUrls(text).length > 0;
 }
 
+function containsOnlyGifLinks(text) {
+  const urls = extractUrls(text);
+
+  if (!urls.length) return false;
+
+  const gifDomains = [
+    'tenor.com',
+    'giphy.com'
+  ];
+
+  return urls.every(raw => {
+    try {
+      const url = cleanUrl(raw);
+      const hostname = new URL(
+        /^https?:\/\//i.test(url) ? url : `https://${url}`
+      ).hostname.toLowerCase();
+
+      return gifDomains.some(domain =>
+        hostname === domain || hostname.endsWith(`.${domain}`)
+      );
+    } catch {
+      return false;
+    }
+  });
+}
+
 function hasInvite(text) {
   return /(?:discord\.gg\/|discord(?:app)?\.com\/invite\/)[\w-]+/i.test(text);
 }
