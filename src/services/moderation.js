@@ -161,6 +161,7 @@ async function handleMessage(message) {
   if (
     linkPolicy.enabled &&
     hasUrl(text) &&
+    !containsOnlyGifLinks(text) &&
     !(linkPolicy.allow_links &&
       hasAllowedDomain(text, linkPolicy.allowed_domains || []))
   ) {
