@@ -1,4 +1,4 @@
-
+const { PermissionFlagsBits } = require('discord.js');
 const { loadModerationRules } = require('./rules');
 const { issueWarning } = require('./warningManager');
 const { log } = require('./logging');
@@ -121,11 +121,12 @@ async function handleMessage(message) {
   const exemptChannels = rules.exempt_channels || [];
 
   if (
-    exemptUsers.includes(message.author.id) ||
-    exemptChannels.includes(message.channel.id) ||
-    message.member?.roles.cache.some(role => exemptRoles.includes(role.id))
-  ) return;
-
+  message.member?.permissions.has(PermissionFlagsBits.Administrator) ||
+  exemptUsers.includes(message.author.id) ||
+  exemptChannels.includes(message.channel.id) ||
+  message.member?.roles.cache.some(role => exemptRoles.includes(role.id))
+) return;
+  
   const text = message.content || '';
 
   // Link moderation
