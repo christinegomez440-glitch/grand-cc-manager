@@ -92,6 +92,24 @@ function containsBlockedLanguage(text, blockedWords = []) {
 }
 
 async function issueAutoWarning(message, reason, policy) {
+  console.log('[PUNISHMENT DEBUG]', {
+  messageId: message.id,
+  user: message.author.tag,
+  reason,
+  content: message.content,
+  attachments: [...message.attachments.values()].map(a => ({
+    name: a.name,
+    url: a.url,
+    contentType: a.contentType
+  })),
+  embeds: message.embeds.map(e => ({
+    url: e.url,
+    provider: e.provider?.name,
+    image: e.image?.url,
+    video: e.video?.url
+  }))
+});
+  
   if (policy.delete_message) {
     try {
       await message.delete();
