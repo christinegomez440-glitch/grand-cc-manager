@@ -133,7 +133,7 @@ client.on(Events.InteractionCreate, async interaction => {
   const message = interaction.options.getString('message', true);
   let channel;
 
- if (interaction.inGuild()) {
+  if (interaction.inGuild()) {
     channel = interaction.options.getChannel('channel');
 
     if (!channel) {
