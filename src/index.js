@@ -89,6 +89,7 @@ client.on(Events.InteractionCreate, async interaction => {
     interaction.user.id,
     reason,
     client
+    interaction.channel
   );
 
   const total = result.warnings.length;
