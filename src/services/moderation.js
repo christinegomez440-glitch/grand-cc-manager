@@ -3,6 +3,39 @@ const { loadModerationRules } = require('./rules');
 const { issueWarning } = require('./warningManager');
 const { log } = require('./logging');
 
+// Track repeated individual mentions per user.
+const mentionTracker = new Map();
+
+function checkMassTagging(message, policy) {
+  if (!policy.enabled) return false;
+
+  const now = Date.now();
+  const key = `${message.guild.id}:${message.author.id}`;
+  const cooldown = (policy.cooldown_seconds || 30) * 1000;
+
+  const mentions = message.mentions.users.size;
+
+  if (mentions === 0) return false;
+
+  if (mentions >= (policy.mentions_per_message || 3)) {
+    mentionTracker.delete(key);
+    return true;
+  }
+
+  const timestamps = (mentionTracker.get(key) || [])
+    .filter(time => now - time <= cooldown);
+
+  timestamps.push(now);
+  mentionTracker.set(key, timestamps);
+
+  if (timestamps.length >= (policy.repeated_mentions || 3)) {
+    mentionTracker.delete(key);
+    return true;
+  }
+
+  return false;
+}
+
 function extractUrls(text) {
   return text.match(
     /(?:https?:\/\/|www\.)[^\s]+|(?<![@\w.-])(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}(?:\/[^\s]*)?/gi
@@ -140,7 +173,21 @@ async function handleMessage(message) {
 ) return;
   
   const text = message.content || '';
+  // Mass tagging moderation
+  const massTagPolicy = rules.mass_tagging || {};
 
+  if (checkMassTagging(message, massTagPolicy)) {
+    await issueAutoWarning(
+      message,
+      'Mass tagging is not allowed. Please avoid repeatedly mentioning members.',
+      {
+        ...massTagPolicy,
+        delete_message: false
+      }
+    );
+    return;
+  }
+  
   // Link moderation
   const linkPolicy = rules.links || {};
 
