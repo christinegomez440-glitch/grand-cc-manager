@@ -93,24 +93,6 @@ function containsBlockedLanguage(text, blockedWords = []) {
 }
 
 async function issueAutoWarning(message, reason, policy) {
-  console.log('[PUNISHMENT DEBUG]', {
-  messageId: message.id,
-  user: message.author.tag,
-  reason,
-  content: message.content,
-  attachments: [...message.attachments.values()].map(a => ({
-    name: a.name,
-    url: a.url,
-    contentType: a.contentType
-  })),
-  embeds: message.embeds.map(e => ({
-    url: e.url,
-    provider: e.provider?.name,
-    image: e.image?.url,
-    video: e.video?.url
-  }))
-});
-  
   if (policy.delete_message) {
     try {
       await message.delete();
@@ -120,30 +102,14 @@ async function issueAutoWarning(message, reason, policy) {
   }
 
   if (policy.warn) {
-    const result = await issueWarning(
-  message.guild,
-  message.author,
-  'AUTO_MODERATION',
-  reason,
-  message.client,
-  message.channel
-);
-
-    const total = result.warnings.length;
-
-    let notification;
-
-    if (result.banned) {
-      notification = `You received your third warning in **${message.guild.name}** and have been permanently banned. Reason: ${reason}`;
-    } else if (result.banError) {
-      notification = `You received warning ${total} in **${message.guild.name}**. The automatic ban failed. Administrators have been notified.`;
-    } else {
-      notification = `You received warning ${total} of 3 in **${message.guild.name}**: ${reason}`;
-    }
-
-    try {
-      await message.author.send(notification);
-    } catch {}
+    await issueWarning(
+      message.guild,
+      message.author,
+      'AUTO_MODERATION',
+      reason,
+      message.client,
+      message.channel
+    );
   }
 
   await log(
