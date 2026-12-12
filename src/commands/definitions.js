@@ -1,3 +1,4 @@
+
 const {
   SlashCommandBuilder,
   InteractionContextType,
@@ -11,11 +12,19 @@ const guildOnly = builder =>
 
 const guildAndDM = builder =>
   builder
-    .setIntegrationTypes(ApplicationIntegrationType.GuildInstall)
+    .setIntegrationTypes(
+      ApplicationIntegrationType.GuildInstall,
+      ApplicationIntegrationType.UserInstall
+    )
     .setContexts(
       InteractionContextType.Guild,
       InteractionContextType.BotDM
     );
+
+const ownerDM = builder =>
+  builder
+    .setIntegrationTypes(ApplicationIntegrationType.UserInstall)
+    .setContexts(InteractionContextType.BotDM);
 
 const commands = [
   guildOnly(
@@ -89,16 +98,16 @@ const commands = [
   ),
 
   guildOnly(
-  new SlashCommandBuilder()
-    .setName('clearwarns')
-    .setDescription('Clear all warnings for a member.')
-    .addUserOption(o =>
-      o.setName('member')
-        .setDescription('Member whose warnings should be cleared')
-        .setRequired(true)
-    )
-),
-  
+    new SlashCommandBuilder()
+      .setName('clearwarns')
+      .setDescription('Clear all warnings for a member.')
+      .addUserOption(o =>
+        o.setName('member')
+          .setDescription('Member whose warnings should be cleared')
+          .setRequired(true)
+      )
+  ),
+
   guildAndDM(
     new SlashCommandBuilder()
       .setName('broadcast')
@@ -111,21 +120,76 @@ const commands = [
       )
       .addChannelOption(o =>
         o.setName('channel')
-          .setDescription('Destination channel (when used in a server)')
+          .setDescription('Destination channel')
           .setRequired(false)
       )
       .addStringOption(o =>
         o.setName('server_id')
-          .setDescription('Destination server ID (when used in DM)')
+          .setDescription('Destination server ID (DM only)')
           .setRequired(false)
       )
       .addStringOption(o =>
         o.setName('channel_id')
-          .setDescription('Destination channel ID (when used in DM)')
+          .setDescription('Destination channel ID (DM only)')
           .setRequired(false)
       )
+  ),
+
+  ownerDM(
+    new SlashCommandBuilder()
+      .setName('help')
+      .setDescription('View owner control commands.')
+  ),
+
+  ownerDM(
+    new SlashCommandBuilder()
+      .setName('status')
+      .setDescription('View bot status and system information.')
+  ),
+
+  ownerDM(
+    new SlashCommandBuilder()
+      .setName('backup')
+      .setDescription('Create a backup of bot data.')
+  ),
+
+  ownerDM(
+    new SlashCommandBuilder()
+      .setName('say')
+      .setDescription('Send a message to a selected server channel.')
+  ),
+
+  ownerDM(
+    new SlashCommandBuilder()
+      .setName('dm')
+      .setDescription('Send a direct message to a server member.')
+  ),
+
+  ownerDM(
+    new SlashCommandBuilder()
+      .setName('announceall')
+      .setDescription('Send an announcement to selected approved servers.')
+  ),
+
+  ownerDM(
+    new SlashCommandBuilder()
+      .setName('schedule')
+      .setDescription('Schedule an announcement.')
+  ),
+
+  ownerDM(
+    new SlashCommandBuilder()
+      .setName('servers')
+      .setDescription('View all servers where the bot is installed.')
+  ),
+
+  ownerDM(
+    new SlashCommandBuilder()
+      .setName('serverinfo')
+      .setDescription('View information about a selected server.')
   )
 ];
 
 module.exports = commands;
+
 
