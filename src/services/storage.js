@@ -44,5 +44,22 @@ function getWarnings(guildId, userId) {
   return all[`${guildId}:${userId}`] || [];
 }
 
-module.exports = { addWarning, getWarnings };
+function clearWarnings(guildId, userId) {
+  const all = readWarnings();
+  const key = `${guildId}:${userId}`;
+
+  const previousCount = (all[key] || []).length;
+
+  delete all[key];
+
+  writeWarnings(all);
+
+  return previousCount;
+}
+
+module.exports = {
+  addWarning,
+  getWarnings,
+  clearWarnings
+};
 
