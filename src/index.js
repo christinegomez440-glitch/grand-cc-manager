@@ -1,7 +1,7 @@
 const { handleAiMessage } = require('./services/aiChat');
 const { Client, GatewayIntentBits, Events, EmbedBuilder } = require('discord.js');
 const config = require('./config');
-const { getWarnings } = require('./services/storage');
+const { getWarnings, clearWarnings } = require('./services/storage');
 const { issueWarning } = require('./services/warningManager');
 const { handleMessage } = require('./services/moderation');
 const { log } = require('./services/logging');
