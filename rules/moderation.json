@@ -35,6 +35,15 @@
     "warn": true,
     "warn_message": "Server advertising is not allowed here."
   },
+  "mass_tagging": {
+  "enabled": true,
+  "mentions_per_message": 3,
+  "repeated_mentions": 3,
+  "cooldown_seconds": 30,
+  "delete_message": false,
+  "warn": true,
+  "warn_message": "Mass tagging is not allowed. Please avoid repeatedly mentioning members."
+},
   "abusive_language": {
     "enabled": false,
     "blocked_words": [],
