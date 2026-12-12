@@ -48,6 +48,79 @@ client.on(Events.MessageCreate, message => {
 });
 
 client.on(Events.InteractionCreate, async interaction => {
+  
+  // Handle /say announcement preview and confirmation
+  if (interaction.isModalSubmit() &&
+      interaction.customId.startsWith('say_message_')) {
+
+    if (!config.ownerIds.includes(interaction.user.id)) {
+      return interaction.reply({ content: 'You are not authorised.' });
+    }
+
+    const parts = interaction.customId.split('_');
+    const guildId = parts[2];
+    const channelId = parts[3];
+    const message = interaction.fields.getTextInputValue('message');
+
+    const row = new ActionRowBuilder().addComponents(
+      new ButtonBuilder()
+        .setCustomId(`say_confirm_${interaction.user.id}`)
+        .setLabel('Confirm')
+        .setStyle(ButtonStyle.Success),
+      new ButtonBuilder()
+        .setCustomId(`say_cancel_${interaction.user.id}`)
+        .setLabel('Cancel')
+        .setStyle(ButtonStyle.Danger)
+    );
+
+    const preview = await interaction.reply({
+      content: `**Announcement Preview**\n\n${message}\n\nDo you want to send this announcement?`,
+      components: [row],
+      fetchReply: true
+    });
+
+    try {
+      const button = await preview.awaitMessageComponent({
+        filter: i =>
+          i.user.id === interaction.user.id &&
+          (i.customId === `say_confirm_${interaction.user.id}` ||
+           i.customId === `say_cancel_${interaction.user.id}`),
+        time: 60000
+      });
+
+      if (button.customId.startsWith('say_cancel_')) {
+        return button.update({
+          content: 'Announcement cancelled.',
+          components: []
+        });
+      }
+
+      const guild = await client.guilds.fetch(guildId);
+      const channel = await guild.channels.fetch(channelId);
+
+      if (!channel || !channel.isTextBased() || !channel.isSendable()) {
+        return button.update({
+          content: 'I cannot send messages to that channel.',
+          components: []
+        });
+      }
+
+      await channel.send({ content: message });
+
+      return button.update({
+        content: `Announcement successfully sent to **${guild.name}** — #${channel.name}.`,
+        components: []
+      });
+
+    } catch (error) {
+      console.error('Say confirmation error:', error);
+      return interaction.editReply({
+        content: 'Confirmation expired or sending failed.',
+        components: []
+      }).catch(() => {});
+    }
+  }
+
   if (!interaction.isChatInputCommand()) return;
 
   // Only the IDs in OWNER_IDS may execute any management command.
