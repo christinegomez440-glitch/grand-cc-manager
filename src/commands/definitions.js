@@ -88,6 +88,17 @@ const commands = [
       )
   ),
 
+  guildOnly(
+  new SlashCommandBuilder()
+    .setName('clearwarns')
+    .setDescription('Clear all warnings for a member.')
+    .addUserOption(o =>
+      o.setName('member')
+        .setDescription('Member whose warnings should be cleared')
+        .setRequired(true)
+    )
+),
+  
   guildAndDM(
     new SlashCommandBuilder()
       .setName('broadcast')
