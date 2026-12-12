@@ -129,6 +129,28 @@ client.on(Events.InteractionCreate, async interaction => {
       return interaction.reply({ content: `Warnings for ${user.tag}:\n${description}`, ephemeral: true });
     }
 
+    if (commandName === 'clearwarns') {
+  const user = interaction.options.getUser('member', true);
+
+  if (user.id === interaction.user.id || user.id === client.user.id) {
+    return interaction.reply({
+      content: 'You cannot clear your own warnings or the bot’s warnings.',
+      ephemeral: true
+    });
+  }
+
+  const clearedCount = clearWarnings(interaction.guildId, user.id);
+
+  await log(
+    client,
+    `WARNINGS CLEARED: ${user.tag} (${user.id}) by ${interaction.user.tag}. Previous warnings: ${clearedCount}.`
+  );
+
+  return interaction.reply({
+    content: `Successfully cleared **${clearedCount}** warning(s) for ${user.tag}. Their warning count is now **0/3**.`,
+    ephemeral: true
+  });
+}
     
     if (commandName === 'broadcast') {
   const message = interaction.options.getString('message', true);
