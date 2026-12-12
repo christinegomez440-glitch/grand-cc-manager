@@ -109,6 +109,65 @@ const { commandName } = interaction;
       });
     }
 
+    if (commandName === 'serverinfo') {
+      const guilds = [...client.guilds.cache.values()];
+
+      if (!guilds.length) {
+        return interaction.reply({
+          content: 'The bot is not connected to any servers.'
+        });
+      }
+
+      const menu = new StringSelectMenuBuilder()
+        .setCustomId('serverinfo_select')
+        .setPlaceholder('Select a server')
+        .addOptions(
+          guilds.slice(0, 25).map(guild => ({
+            label: guild.name.slice(0, 100),
+            description: `Members: ${guild.memberCount || 'Unknown'}`,
+            value: guild.id
+          }))
+        );
+
+      const row = new ActionRowBuilder().addComponents(menu);
+
+      const response = await interaction.reply({
+        content: 'Select a server to view its information:',
+        components: [row],
+        fetchReply: true
+      });
+
+      try {
+        const selected = await response.awaitMessageComponent({
+          filter: i =>
+            i.user.id === interaction.user.id &&
+            i.customId === 'serverinfo_select',
+          time: 60000
+        });
+
+        const guild = await client.guilds.fetch(selected.values[0]);
+        await guild.fetch();
+
+        await selected.update({
+          content:
+            `**Server Information**\n\n` +
+            `**Name:** ${guild.name}\n` +
+            `**Server ID:** ${guild.id}\n` +
+            `**Members:** ${guild.memberCount || 'Unknown'}\n` +
+            `**Owner ID:** ${guild.ownerId}\n` +
+            `**Created:** <t:${Math.floor(guild.createdTimestamp / 1000)}:F>`,
+          components: []
+        });
+      } catch {
+        await interaction.editReply({
+          content: 'Server selection expired. Use `/serverinfo` again.',
+          components: []
+        }).catch(() => {});
+      }
+
+      return;
+    }
+
     if (commandName === 'ping') {
       return interaction.reply({ content: 'Grand CC Manager is online.', ephemeral: true });
     }
