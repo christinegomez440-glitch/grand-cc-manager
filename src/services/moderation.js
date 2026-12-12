@@ -121,12 +121,13 @@ async function issueAutoWarning(message, reason, policy) {
 
   if (policy.warn) {
     const result = await issueWarning(
-      message.guild,
-      message.author,
-      'AUTO_MODERATION',
-      reason,
-      message.client
-    );
+  message.guild,
+  message.author,
+  'AUTO_MODERATION',
+  reason,
+  message.client,
+  message.channel
+);
 
     const total = result.warnings.length;
 
