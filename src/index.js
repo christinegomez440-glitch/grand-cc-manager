@@ -109,6 +109,110 @@ const { commandName } = interaction;
       });
     }
 
+    if (commandName === 'say') {
+      const guilds = [...client.guilds.cache.values()];
+
+      if (!guilds.length) {
+        return interaction.reply({
+          content: 'The bot is not connected to any servers.'
+        });
+      }
+
+      const menu = new StringSelectMenuBuilder()
+        .setCustomId('say_server_select')
+        .setPlaceholder('Choose a server')
+        .addOptions(
+          guilds.slice(0, 25).map(guild => ({
+            label: guild.name.slice(0, 100),
+            value: guild.id
+          }))
+        );
+
+      const row = new ActionRowBuilder().addComponents(menu);
+
+      const response = await interaction.reply({
+        content: 'Select the server where you want to send a message:',
+        components: [row],
+        fetchReply: true
+      });
+
+      try {
+        const selected = await response.awaitMessageComponent({
+          filter: i =>
+            i.user.id === interaction.user.id &&
+            i.customId === 'say_server_select',
+          time: 60000
+        });
+
+        const guild = await client.guilds.fetch(selected.values[0]);
+        const channels = await guild.channels.fetch();
+
+        const textChannels = [...channels.values()].filter(channel =>
+          channel &&
+          channel.type === ChannelType.GuildText
+        );
+
+        if (!textChannels.length) {
+          return selected.update({
+            content: 'No text channels were found in that server.',
+            components: []
+          });
+        }
+
+        const channelMenu = new StringSelectMenuBuilder()
+          .setCustomId('say_channel_select')
+          .setPlaceholder('Choose a text channel')
+          .addOptions(
+            textChannels.slice(0, 25).map(channel => ({
+              label: `#${channel.name}`.slice(0, 100),
+              value: channel.id
+            }))
+          );
+
+        await selected.update({
+          content: `Server selected: **${guild.name}**\nNow select a channel:`,
+          components: [new ActionRowBuilder().addComponents(channelMenu)]
+        });
+
+        const channelResponse = await interaction.fetchReply();
+
+        const channelSelected = await channelResponse.awaitMessageComponent({
+          filter: i =>
+            i.user.id === interaction.user.id &&
+            i.customId === 'say_channel_select',
+          time: 60000
+        });
+
+        const channel = await guild.channels.fetch(channelSelected.values[0]);
+
+        const modal = new ModalBuilder()
+          .setCustomId(`say_message_${guild.id}_${channel.id}`)
+          .setTitle('Compose announcement');
+
+        const messageInput = new TextInputBuilder()
+          .setCustomId('message')
+          .setLabel('Your announcement')
+          .setStyle(TextInputStyle.Paragraph)
+          .setMaxLength(1900)
+          .setRequired(true);
+
+        modal.addComponents(
+          new ActionRowBuilder().addComponents(messageInput)
+        );
+
+        await channelSelected.showModal(modal);
+
+      } catch (error) {
+        console.error('Say command selection error:', error);
+        await interaction.editReply({
+          content: 'Selection expired or something went wrong. Please try `/say` again.',
+          components: []
+        }).catch(() => {});
+      }
+
+      return;
+    }
+
     if (commandName === 'serverinfo') {
       const guilds = [...client.guilds.cache.values()];
 
