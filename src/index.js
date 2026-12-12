@@ -88,7 +88,7 @@ client.on(Events.InteractionCreate, async interaction => {
     user,
     interaction.user.id,
     reason,
-    client
+    client,
     interaction.channel
   );
 
