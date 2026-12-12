@@ -56,7 +56,59 @@ client.on(Events.InteractionCreate, async interaction => {
   }
 
   try {
-    const { commandName } = interaction;
+    
+const { commandName } = interaction;
+
+    if (commandName === 'help') {
+      return interaction.reply({
+        content:
+          '**Grand CC Manager — Owner Commands**\n\n' +
+          '`/help` — View this command guide.\n' +
+          '`/status` — Check bot status.\n' +
+          '`/backup` — Create a data backup.\n' +
+          '`/say` — Send a message to a selected channel.\n' +
+          '`/dm` — Message a member from a selected server.\n' +
+          '`/announceall` — Announce across selected approved servers.\n' +
+          '`/schedule` — Schedule an announcement.\n' +
+          '`/servers` — List connected servers.\n' +
+          '`/serverinfo` — View server information.',
+        ephemeral: interaction.inGuild()
+      });
+    }
+
+    if (commandName === 'status') {
+      const memory = process.memoryUsage();
+      const uptime = Math.floor((client.uptime || 0) / 1000);
+      const hours = Math.floor(uptime / 3600);
+      const minutes = Math.floor((uptime % 3600) / 60);
+
+      return interaction.reply({
+        content:
+          '**Grand CC Manager Status**\n\n' +
+          `**Status:** ${client.isReady() ? 'Online' : 'Not ready'}\n` +
+          `**Ping:** ${client.ws.ping} ms\n` +
+          `**Uptime:** ${hours}h ${minutes}m\n` +
+          `**Connected servers:** ${client.guilds.cache.size}\n` +
+          `**Memory usage:** ${(memory.rss / 1024 / 1024).toFixed(1)} MB`,
+        ephemeral: interaction.inGuild()
+      });
+    }
+
+    if (commandName === 'servers') {
+      const guilds = [...client.guilds.cache.values()];
+
+      const serverList = guilds.length
+        ? guilds.map((guild, index) =>
+            `${index + 1}. **${guild.name}** — \`${guild.id}\``
+          ).join('\n')
+        : 'The bot is not connected to any servers.';
+
+      return interaction.reply({
+        content: `**Connected Servers (${guilds.length})**\n\n${serverList}`.slice(0, 1990),
+        ephemeral: interaction.inGuild()
+      });
+    }
+
     if (commandName === 'ping') {
       return interaction.reply({ content: 'Grand CC Manager is online.', ephemeral: true });
     }
