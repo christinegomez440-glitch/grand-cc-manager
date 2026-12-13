@@ -5,7 +5,6 @@ const {
   Events,
   ActionRowBuilder,
   StringSelectMenuBuilder,
-  UserSelectMenuBuilder,
   ButtonBuilder,
   ButtonStyle,
   ModalBuilder,
@@ -716,11 +715,20 @@ client.on(Events.InteractionCreate, async interaction => {
 
         const guild = await client.guilds.fetch(selected.values[0]);
 
-        const memberMenu = new UserSelectMenuBuilder()
-          .setCustomId(`dm_member_select_${guild.id}`)
-          .setPlaceholder('Select a server member')
-          .setMinValues(1)
-          .setMaxValues(1);
+        const members = await guild.members.fetch();
+
+const memberMenu = new StringSelectMenuBuilder()
+  .setCustomId(`dm_member_select_${guild.id}`)
+  .setPlaceholder('Select a server member')
+  .setMinValues(1)
+  .setMaxValues(1)
+  .addOptions(
+    [...members.values()].slice(0, 25).map(member => ({
+      label: member.user.username.slice(0, 100),
+      description: member.user.bot ? 'Bot account' : 'Server member',
+      value: member.id
+    }))
+  );
 
         await selected.update({
           content:
@@ -737,24 +745,15 @@ client.on(Events.InteractionCreate, async interaction => {
           time: 60000
         });
 
-        const targetUser = memberSelected.users.first();
+      const member = await guild.members.fetch(memberSelected.values[0])
+  .catch(() => null);
 
-        if (!targetUser) {
-          return memberSelected.update({
-            content: 'No member was selected.',
-            components: []
-          });
-        }
-
-        const member = await guild.members.fetch(targetUser.id)
-          .catch(() => null);
-
-        if (!member) {
-          return memberSelected.update({
-            content: 'That user is not a member of the selected server.',
-            components: []
-          });
-        }
+if (!member) {
+  return memberSelected.update({
+    content: 'That member could not be found in the selected server.',
+    components: []
+  });
+}
 
         const modal = new ModalBuilder()
           .setCustomId(`dm_message_${guild.id}_${member.id}`)
