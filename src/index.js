@@ -23,6 +23,7 @@ const { log } = require('./services/logging');
 if (config.ownerIds.length < 1 || config.ownerIds.some(id => !/^\d{17,20}$/.test(id))) {
   throw new Error('Set OWNER_IDS to one or more valid Discord user IDs in FadeHost environment variables.');
 }
+const pendingAnnouncements = new Map();
 
 const client = new Client({
   intents: [
@@ -266,6 +267,7 @@ const { commandName } = interaction;
 
     if (commandName === 'say') {
       
+    
     if (commandName === 'announceall') {
       const approvedServerIds = [
         '1483485130981900389',
@@ -297,10 +299,108 @@ const { commandName } = interaction;
           }))
         );
 
-      return interaction.reply({
+      const response = await interaction.reply({
         content: 'Select one or more approved servers:',
-        components: [new ActionRowBuilder().addComponents(menu)]
+        components: [new ActionRowBuilder().addComponents(menu)],
+        fetchReply: true
       });
+
+      try {
+        const selected = await response.awaitMessageComponent({
+          filter: i =>
+            i.user.id === interaction.user.id &&
+            i.customId === 'announceall_servers',
+          time: 60000
+        });
+
+        const selectedGuilds = selected.values
+          .map(id => client.guilds.cache.get(id))
+          .filter(Boolean);
+
+        const selectedChannels = [];
+
+        for (const guild of selectedGuilds) {
+          const channels = await guild.channels.fetch();
+
+          const textChannels = [...channels.values()].filter(channel =>
+            channel &&
+            (
+              channel.type === ChannelType.GuildText ||
+              channel.type === ChannelType.GuildAnnouncement
+            ) &&
+            channel.isSendable()
+          );
+
+          if (!textChannels.length) {
+            throw new Error(`No sendable text channels in ${guild.name}`);
+          }
+
+          const channelMenu = new StringSelectMenuBuilder()
+            .setCustomId(`announceall_channel_${guild.id}`)
+            .setPlaceholder(`Choose a channel in ${guild.name}`)
+            .addOptions(
+              textChannels.slice(0, 25).map(channel => ({
+                label: `#${channel.name}`.slice(0, 100),
+                value: channel.id
+              }))
+            );
+
+          await selected.update({
+            content: `Choose the destination channel in **${guild.name}**:`,
+            components: [
+              new ActionRowBuilder().addComponents(channelMenu)
+            ]
+          });
+
+          const channelSelected = await response.awaitMessageComponent({
+            filter: i =>
+              i.user.id === interaction.user.id &&
+              i.customId === `announceall_channel_${guild.id}`,
+            time: 60000
+          });
+
+          selectedChannels.push({
+            guildId: guild.id,
+            channelId: channelSelected.values[0]
+          });
+
+          await channelSelected.deferUpdate();
+        }
+
+        const sessionId = interaction.id;
+
+        pendingAnnouncements.set(sessionId, {
+          ownerId: interaction.user.id,
+          channels: selectedChannels
+        });
+
+        const modal = new ModalBuilder()
+          .setCustomId(`announceall_message_${sessionId}`)
+          .setTitle('Compose announcement');
+
+        const messageInput = new TextInputBuilder()
+          .setCustomId('message')
+          .setLabel('Your announcement')
+          .setStyle(TextInputStyle.Paragraph)
+          .setMaxLength(1900)
+          .setRequired(true);
+
+        modal.addComponents(
+          new ActionRowBuilder().addComponents(messageInput)
+        );
+
+        await channelSelected.showModal(modal);
+
+      } catch (error) {
+        console.error('Announceall selection error:', error);
+
+        await interaction.editReply({
+          content: 'Server or channel selection expired, or no suitable channel was found. Please try `/announceall` again.',
+          components: []
+        }).catch(() => {});
+      }
+
+      return;
     }
 
     if (commandName === 'dm') {
