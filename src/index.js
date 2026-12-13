@@ -122,6 +122,87 @@ client.on(Events.InteractionCreate, async interaction => {
     }
   }
 
+  // Handle /dm message preview and confirmation
+  if (
+    interaction.isModalSubmit() &&
+    interaction.customId.startsWith('dm_message_')
+  ) {
+    if (!config.ownerIds.includes(interaction.user.id)) {
+      return interaction.reply({ content: 'You are not authorised.' });
+    }
+
+    const parts = interaction.customId.split('_');
+    const guildId = parts[2];
+    const userId = parts[3];
+    const message = interaction.fields.getTextInputValue('message');
+
+    const targetUser = await client.users.fetch(userId);
+
+    const row = new ActionRowBuilder().addComponents(
+      new ButtonBuilder()
+        .setCustomId(`dm_confirm_${interaction.user.id}`)
+        .setLabel('Confirm')
+        .setStyle(ButtonStyle.Success),
+      new ButtonBuilder()
+        .setCustomId(`dm_cancel_${interaction.user.id}`)
+        .setLabel('Cancel')
+        .setStyle(ButtonStyle.Danger)
+    );
+
+    const preview = await interaction.reply({
+      content:
+        `**Direct Message Preview**\n\n` +
+        `**Server:** ${guildId}\n` +
+        `**Recipient:** ${targetUser.tag}\n\n` +
+        `${message}\n\n` +
+        `Do you want to send this message?`,
+      components: [row],
+      fetchReply: true
+    });
+
+    try {
+      const button = await preview.awaitMessageComponent({
+        filter: i =>
+          i.user.id === interaction.user.id &&
+          (
+            i.customId === `dm_confirm_${interaction.user.id}` ||
+            i.customId === `dm_cancel_${interaction.user.id}`
+          ),
+        time: 60000
+      });
+
+      if (button.customId.startsWith('dm_cancel_')) {
+        return button.update({
+          content: 'Direct message cancelled.',
+          components: []
+        });
+      }
+
+      await targetUser.send({
+        content: message,
+        allowedMentions: { parse: [] }
+      });
+
+      await log(
+        client,
+        `DIRECT MESSAGE: Sent to ${targetUser.tag} (${targetUser.id}) by ${interaction.user.tag}. Server: ${guildId}`
+      );
+
+      return button.update({
+        content: `Message successfully sent to **${targetUser.tag}**.`,
+        components: []
+      });
+
+    } catch (error) {
+      console.error('DM confirmation error:', error);
+
+      return interaction.editReply({
+        content: 'The message expired or could not be delivered. The recipient may have DMs disabled.',
+        components: []
+      }).catch(() => {});
+    }
+  }
+
   if (!interaction.isChatInputCommand()) return;
 
   // Only the IDs in OWNER_IDS may execute any management command.
@@ -185,6 +266,43 @@ const { commandName } = interaction;
 
     if (commandName === 'say') {
       
+    if (commandName === 'announceall') {
+      const approvedServerIds = [
+        '1483485130981900389',
+        '1530131306678059111',
+        '1433841515997692068',
+        '1280539095432691722',
+        '1336374528934285504'
+      ];
+
+      const guilds = approvedServerIds
+        .map(id => client.guilds.cache.get(id))
+        .filter(Boolean);
+
+      if (!guilds.length) {
+        return interaction.reply({
+          content: 'None of the five approved servers are currently connected.'
+        });
+      }
+
+      const menu = new StringSelectMenuBuilder()
+        .setCustomId('announceall_servers')
+        .setPlaceholder('Select servers for your announcement')
+        .setMinValues(1)
+        .setMaxValues(guilds.length)
+        .addOptions(
+          guilds.map(guild => ({
+            label: guild.name.slice(0, 100),
+            value: guild.id
+          }))
+        );
+
+      return interaction.reply({
+        content: 'Select one or more approved servers:',
+        components: [new ActionRowBuilder().addComponents(menu)]
+      });
+    }
+
     if (commandName === 'dm') {
       const guilds = [...client.guilds.cache.values()];
 
