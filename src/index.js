@@ -6,6 +6,7 @@ const {
   EmbedBuilder,
   ActionRowBuilder,
   StringSelectMenuBuilder,
+  UserSelectMenuBuilder,
   ButtonBuilder,
   ButtonStyle,
   ModalBuilder,
@@ -183,6 +184,109 @@ const { commandName } = interaction;
     }
 
     if (commandName === 'say') {
+      
+    if (commandName === 'dm') {
+      const guilds = [...client.guilds.cache.values()];
+
+      if (!guilds.length) {
+        return interaction.reply({
+          content: 'The bot is not connected to any servers.'
+        });
+      }
+
+      const menu = new StringSelectMenuBuilder()
+        .setCustomId('dm_server_select')
+        .setPlaceholder('Choose a server')
+        .addOptions(
+          guilds.slice(0, 25).map(guild => ({
+            label: guild.name.slice(0, 100),
+            value: guild.id
+          }))
+        );
+
+      const row = new ActionRowBuilder().addComponents(menu);
+
+      const response = await interaction.reply({
+        content: 'Select the server whose member you want to message:',
+        components: [row],
+        fetchReply: true
+      });
+
+      try {
+        const selected = await response.awaitMessageComponent({
+          filter: i =>
+            i.user.id === interaction.user.id &&
+            i.customId === 'dm_server_select',
+          time: 60000
+        });
+
+        const guild = await client.guilds.fetch(selected.values[0]);
+        const members = await guild.members.fetch();
+
+        const memberMenu = new UserSelectMenuBuilder()
+          .setCustomId(`dm_member_select_${guild.id}`)
+          .setPlaceholder('Select a server member')
+          .setMinValues(1)
+          .setMaxValues(1);
+
+        const memberRow = new ActionRowBuilder().addComponents(memberMenu);
+
+        await selected.update({
+          content: `Server selected: **${guild.name}**\nSelect a member to message:`,
+          components: [memberRow]
+        });
+        
+        const memberSelected = await response.awaitMessageComponent({
+          filter: i =>
+            i.user.id === interaction.user.id &&
+            i.customId === `dm_member_select_${guild.id}`,
+          time: 60000
+        });
+
+        const targetUser = memberSelected.users.first();
+
+        const member = await guild.members.fetch(targetUser.id).catch(() => null);
+
+        if (!member) {
+          return memberSelected.update({
+            content: 'That user is not a member of the selected server.',
+            components: []
+          });
+        }
+
+        const modal = new ModalBuilder()
+          .setCustomId(`dm_message_${guild.id}_${member.id}`)
+          .setTitle('Compose direct message');
+
+        const messageInput = new TextInputBuilder()
+          .setCustomId('message')
+          .setLabel('Your message')
+          .setStyle(TextInputStyle.Paragraph)
+          .setMaxLength(1900)
+          .setRequired(true);
+
+        modal.addComponents(
+          new ActionRowBuilder().addComponents(messageInput)
+        );
+
+        await memberSelected.showModal(modal);
+
+        await selected.update({
+          content: `Selected server: **${guild.name}**. Next, we'll choose a member.`,
+          components: []
+        });
+
+      } catch (error) {
+        console.error('DM server selection error:', error);
+        await interaction.editReply({
+          content: 'Selection expired. Please use `/dm` again.',
+          components: []
+        }).catch(() => {});
+      }
+
+      return;
+    }
+
       const guilds = [...client.guilds.cache.values()];
 
       if (!guilds.length) {
