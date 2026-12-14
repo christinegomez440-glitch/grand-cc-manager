@@ -1,25 +1,30 @@
+
 {
   "description": "Moderation settings for approved servers only.",
   "enabled_guild_ids": [
-  "1483485130981900389",
-  "1530131306678059111",
-  "1433841515997692068",
-  "1280539095432691722",
-  "1336374528934285504"
-],
+    "1483485130981900389",
+    "1530131306678059111",
+    "1433841515997692068",
+    "1280539095432691722",
+    "1336374528934285504"
+  ],
   "links": {
     "enabled": true,
     "delete_message": true,
     "warn": true,
-    "allow_links": false,
+    "allow_links": true,
     "allowed_domains": [
-  "discord.com",
-  "discord.gg",
-  "tenor.com",
-  "media.tenor.com",
-  "giphy.com",
-  "media.giphy.com"
- ],
+      "discord.com",
+      "discord.gg",
+      "tenor.com",
+      "media.tenor.com",
+      "giphy.com",
+      "media.giphy.com",
+      "klipy.com",
+      "youtube.com",
+      "youtu.be",
+      "grnd.gg"
+    ],
     "warn_message": "Links are not allowed in this server. Please follow the server rules."
   },
   "server_advertising": {
@@ -36,14 +41,14 @@
     "warn_message": "Server advertising is not allowed here."
   },
   "mass_tagging": {
-  "enabled": true,
-  "mentions_per_message": 3,
-  "repeated_mentions": 3,
-  "cooldown_seconds": 30,
-  "delete_message": false,
-  "warn": true,
-  "warn_message": "Mass tagging is not allowed. Please avoid repeatedly mentioning members."
-},
+    "enabled": true,
+    "mentions_per_message": 3,
+    "repeated_mentions": 3,
+    "cooldown_seconds": 30,
+    "delete_message": false,
+    "warn": true,
+    "warn_message": "Mass tagging is not allowed. Please avoid repeatedly mentioning members."
+  },
   "abusive_language": {
     "enabled": true,
     "blocked_words": [],
