@@ -45,7 +45,7 @@
   "warn_message": "Mass tagging is not allowed. Please avoid repeatedly mentioning members."
 },
   "abusive_language": {
-    "enabled": false,
+    "enabled": true,
     "blocked_words": [],
     "delete_message": true,
     "warn": true,
