@@ -73,7 +73,7 @@ function checkMassTagging(message, policy) {
 
 function extractUrls(text) {
   return text.match(
-    /(?:https?:\/\/|www\.)[^\s]+|(?<![@\w\.-])(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}(?:\/[^\s]*)?/gi
+    /(?:https?:\/\/|www\.)[^\s]+|(?<![@\w.-])(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}(?:\/[^\s]*)?/gi
   ) || [];
 }
 
@@ -146,38 +146,41 @@ function hasAllowedDomain(text, allowed = []) {
   });
 }
 
-// Normalise text to make simple obfuscation harder to bypass.
+// Normalise text before checking abusive language.
 function normaliseText(text) {
   return String(text)
     .normalize('NFKC')
     .toLowerCase()
     .replace(/[\u200B-\u200D\uFEFF]/g, '')
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .trim();
+    .trim()
+    .replace(/\s+/g, ' ');
 }
 
-// Build a pattern that recognises words with punctuation inserted
-// between their letters, while preserving word boundaries.
+// Escape special regular-expression characters.
+function escapeRegex(text) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+// Match complete words or phrases only.
 function buildBlockedPattern(word) {
-  const parts = normaliseText(word).split(/\s+/).filter(Boolean);
+  const normalisedWord = normaliseText(word);
 
-  if (!parts.length) return null;
+  if (!normalisedWord) return null;
 
-  const escapedParts = parts.map(part =>
-    [...part]
-      .map(char => char.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-      .join('[^\\p{L}\\p{N}]*')
-  );
-
-  const pattern = escapedParts.join('[^\\p{L}\\p{N}]+');
+  const escapedWord = escapeRegex(normalisedWord);
 
   return new RegExp(
-    `(^|[^\\p{L}\\p{N}_])${pattern}($|[^\\p{L}\\p{N}_])`,
-    'iu'
+    `(?:^|\\s)${escapedWord}(?=\\s|$)`,
+    'u'
   );
 }
 
 function containsBlockedLanguage(text, blockedWords = []) {
+  const normalisedMessage = normaliseText(text);
+
+  if (!normalisedMessage) return false;
+
   const allBlockedWords = [
     ...dictionaryWords,
     ...blockedWords
@@ -187,14 +190,15 @@ function containsBlockedLanguage(text, blockedWords = []) {
     ...new Set(
       allBlockedWords
         .filter(word => typeof word === 'string' && word.trim())
-        .map(word => word.trim())
+        .map(word => normaliseText(word))
+        .filter(Boolean)
     )
   ];
 
   return uniqueWords.some(word => {
     try {
       const pattern = buildBlockedPattern(word);
-      return pattern ? pattern.test(text) : false;
+      return pattern ? pattern.test(normalisedMessage) : false;
     } catch (error) {
       console.error('Invalid abusive word pattern:', word, error);
       return false;
@@ -236,7 +240,7 @@ async function handleMessage(message) {
 
   const rules = loadModerationRules();
 
-  // Only moderate servers explicitly approved by the owner.
+  // Only moderate approved servers.
   const approvedGuilds = rules.enabled_guild_ids || [];
 
   if (!approvedGuilds.includes(message.guild.id)) return;
@@ -317,7 +321,7 @@ async function handleMessage(message) {
     return;
   }
 
-  // Multilingual abusive language moderation.
+  // Abusive language moderation.
   const abusePolicy = rules.abusive_language || {};
 
   if (
@@ -338,5 +342,3 @@ async function handleMessage(message) {
 }
 
 module.exports = { handleMessage };
-
-
