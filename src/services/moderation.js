@@ -1,7 +1,40 @@
 const { PermissionFlagsBits } = require('discord.js');
+const fs = require('fs');
+const path = require('path');
+
 const { loadModerationRules } = require('./rules');
 const { issueWarning } = require('./warningManager');
 const { log } = require('./logging');
+
+// Load the abusive words dictionary.
+const abusiveWordsPath = path.join(
+  __dirname,
+  '../../knowledge/abusive-words.json'
+);
+
+let dictionaryWords = [];
+
+try {
+  const fileContent = fs.readFileSync(abusiveWordsPath, 'utf8');
+  const parsedWords = JSON.parse(fileContent);
+
+  if (Array.isArray(parsedWords)) {
+    dictionaryWords = parsedWords.filter(
+      word => typeof word === 'string' && word.trim()
+    );
+  } else {
+    console.error('Abusive words dictionary must be a JSON array.');
+  }
+
+  console.log(
+    `[MODERATION] Loaded ${dictionaryWords.length} abusive words.`
+  );
+} catch (error) {
+  console.error(
+    '[MODERATION] Failed to load abusive-words.json:',
+    error.message
+  );
+}
 
 // Track repeated individual mentions per user.
 const mentionTracker = new Map();
@@ -56,14 +89,15 @@ function containsOnlyGifLinks(text) {
   if (!urls.length) return false;
 
   const gifDomains = [
-  'tenor.com',
-  'giphy.com',
-  'klipy.com'
-];
+    'tenor.com',
+    'giphy.com',
+    'klipy.com'
+  ];
 
   return urls.every(raw => {
     try {
       const url = cleanUrl(raw);
+
       const hostname = new URL(
         /^https?:\/\//i.test(url) ? url : `https://${url}`
       ).hostname.toLowerCase();
@@ -83,11 +117,13 @@ function hasInvite(text) {
 
 function hasAllowedDomain(text, allowed = []) {
   const matches = extractUrls(text);
+
   if (!matches.length) return false;
 
   return matches.every(raw => {
     try {
       const url = cleanUrl(raw);
+
       const hostname = new URL(
         url.startsWith('www.') || !/^https?:\/\//i.test(url)
           ? `https://${url}`
@@ -96,9 +132,12 @@ function hasAllowedDomain(text, allowed = []) {
 
       return allowed.some(domain => {
         const cleanDomain = domain.toLowerCase().trim();
+
         return cleanDomain &&
-          (hostname === cleanDomain ||
-           hostname.endsWith(`.${cleanDomain}`));
+          (
+            hostname === cleanDomain ||
+            hostname.endsWith(`.${cleanDomain}`)
+          );
       });
     } catch {
       return false;
@@ -106,22 +145,59 @@ function hasAllowedDomain(text, allowed = []) {
   });
 }
 
+// Normalise text to make simple obfuscation harder to bypass.
+function normaliseText(text) {
+  return String(text)
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[\u200B-\u200D\uFEFF]/g, '')
+    .replace(/([^\p{L}\p{N}])+/gu, ' ')
+    .trim();
+}
+
+// Build a pattern that recognises words with punctuation inserted
+// between their letters, while preserving word boundaries.
+function buildBlockedPattern(word) {
+  const parts = normaliseText(word).split(/\s+/).filter(Boolean);
+
+  if (!parts.length) return null;
+
+  const escapedParts = parts.map(part =>
+    [...part]
+      .map(char => char.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+      .join('[^\\p{L}\\p{N}]*')
+  );
+
+  const pattern = escapedParts.join('[^\\p{L}\\p{N}]+');
+
+  return new RegExp(
+    `(^|[^\\p{L}\\p{N}_])${pattern}($|[^\\p{L}\\p{N}_])`,
+    'iu'
+  );
+}
+
 function containsBlockedLanguage(text, blockedWords = []) {
-  const normalised = text.toLowerCase();
+  const allBlockedWords = [
+    ...dictionaryWords,
+    ...blockedWords
+  ];
 
-  return blockedWords.some(word => {
-    if (typeof word !== 'string' || !word.trim()) return false;
+  const uniqueWords = [
+    ...new Set(
+      allBlockedWords
+        .filter(word => typeof word === 'string' && word.trim())
+        .map(word => word.trim())
+    )
+  ];
 
-    const escaped = word.trim()
-      .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-      .replace(/\s+/g, '\\s+');
-
-    const pattern = new RegExp(
-      `(^|[^\\p{L}\\p{N}_])${escaped}($|[^\\p{L}\\p{N}_])`,
-      'iu'
-    );
-
-    return pattern.test(normalised);
+  return uniqueWords.some(word => {
+    try {
+      const pattern = buildBlockedPattern(word);
+      return pattern ? pattern.test(text) : false;
+    } catch (error) {
+      console.error('Invalid abusive word pattern:', word, error);
+      return false;
+    }
   });
 }
 
@@ -165,15 +241,21 @@ async function handleMessage(message) {
   const exemptRoles = rules.exempt_roles || [];
   const exemptChannels = rules.exempt_channels || [];
 
+  // Exempt administrators, selected users, roles and channels.
   if (
-  message.member?.permissions.has(PermissionFlagsBits.Administrator) ||
-  exemptUsers.includes(message.author.id) ||
-  exemptChannels.includes(message.channel.id) ||
-  message.member?.roles.cache.some(role => exemptRoles.includes(role.id))
-) return;
-  
+    message.member?.permissions.has(PermissionFlagsBits.Administrator) ||
+    exemptUsers.includes(message.author.id) ||
+    exemptChannels.includes(message.channel.id) ||
+    message.member?.roles.cache.some(role =>
+      exemptRoles.includes(role.id)
+    )
+  ) {
+    return;
+  }
+
   const text = message.content || '';
-  // Mass tagging moderation
+
+  // Mass tagging moderation.
   const massTagPolicy = rules.mass_tagging || {};
 
   if (checkMassTagging(message, massTagPolicy)) {
@@ -185,44 +267,34 @@ async function handleMessage(message) {
         delete_message: false
       }
     );
+
     return;
   }
-  
-  // Link moderation
+
+  // Link moderation.
   const linkPolicy = rules.links || {};
 
-  console.log('[GIF DEBUG]', {
-  content: message.content,
-  attachments: [...message.attachments.values()].map(a => ({
-    name: a.name,
-    contentType: a.contentType,
-    url: a.url
-  })),
-  embeds: message.embeds.map(e => ({
-    url: e.url,
-    provider: e.provider?.name,
-    image: e.image?.url,
-    video: e.video?.url
-  }))
-});
-  
   if (
     linkPolicy.enabled &&
     hasUrl(text) &&
     !containsOnlyGifLinks(text) &&
-    !(linkPolicy.allow_links &&
-      hasAllowedDomain(text, linkPolicy.allowed_domains || []))
+    !(
+      linkPolicy.allow_links &&
+      hasAllowedDomain(text, linkPolicy.allowed_domains || [])
+    )
   ) {
     await issueAutoWarning(
       message,
       'Posting links is not allowed.',
       linkPolicy
     );
+
     return;
   }
 
-  // Server advertising moderation
+  // Server advertising moderation.
   const adPolicy = rules.server_advertising || {};
+
   const phrases = (adPolicy.detect_phrases || [])
     .map(x => x.toLowerCase());
 
@@ -237,22 +309,29 @@ async function handleMessage(message) {
       'Server advertising is not allowed.',
       adPolicy
     );
+
     return;
   }
 
-  // Abusive language moderation
+  // Multilingual abusive language moderation.
   const abusePolicy = rules.abusive_language || {};
 
   if (
     abusePolicy.enabled &&
-    containsBlockedLanguage(text, abusePolicy.blocked_words || [])
+    containsBlockedLanguage(
+      text,
+      abusePolicy.blocked_words || []
+    )
   ) {
     await issueAutoWarning(
       message,
       'Using prohibited abusive language.',
       abusePolicy
     );
+
+    return;
   }
 }
 
 module.exports = { handleMessage };
+
