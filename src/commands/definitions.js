@@ -187,9 +187,19 @@ const commands = [
     new SlashCommandBuilder()
       .setName('serverinfo')
       .setDescription('View information about a selected server.')
+  ),
+
+  ownerDM(
+    new SlashCommandBuilder()
+      .setName('activate')
+      .setDescription('Activate automatic moderation.')
+  ),
+
+  ownerDM(
+    new SlashCommandBuilder()
+      .setName('deactivate')
+      .setDescription('Deactivate automatic moderation.')
   )
 ];
 
 module.exports = commands;
-
-
