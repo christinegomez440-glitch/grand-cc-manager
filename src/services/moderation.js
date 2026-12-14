@@ -152,7 +152,7 @@ function normaliseText(text) {
     .normalize('NFKC')
     .toLowerCase()
     .replace(/[\u200B-\u200D\uFEFF]/g, '')
-    .replace(/([^\p{L}\p{N])+/gu, ' ')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim();
 }
 
