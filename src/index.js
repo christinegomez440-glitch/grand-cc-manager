@@ -18,6 +18,7 @@ const { getWarnings, clearWarnings } = require('./services/storage');
 const { issueWarning } = require('./services/warningManager');
 const { handleMessage } = require('./services/moderation');
 const { log } = require('./services/logging');
+const { setModerationActive, isModerationActive } = require('./services/moderationSwitch');
 
 if (
   config.ownerIds.length < 1 ||
@@ -422,6 +423,28 @@ client.on(Events.InteractionCreate, async interaction => {
     const { commandName } = interaction;
 
     // ==========================================
+    // AUTOMATIC MODERATION SWITCH
+    // ==========================================
+
+    if (commandName === 'activate') {
+      setModerationActive(true);
+
+      return interaction.reply({
+        content: '✅ Automatic moderation has been activated.',
+        ephemeral: interaction.inGuild()
+      });
+    }
+
+    if (commandName === 'deactivate') {
+      setModerationActive(false);
+
+      return interaction.reply({
+        content: '⏸️ Automatic moderation has been deactivated.',
+        ephemeral: interaction.inGuild()
+      });
+    }
+
+    // ==========================================
     // /HELP
     // ==========================================
 
@@ -437,7 +460,9 @@ client.on(Events.InteractionCreate, async interaction => {
           '`/announceall` — Announce across selected approved servers.\n' +
           '`/schedule` — Schedule an announcement.\n' +
           '`/servers` — List connected servers.\n' +
-          '`/serverinfo` — View server information.',
+          '`/serverinfo` — View server information.\n' +
+          '`/activate` — Turn automatic moderation ON.\n' +
+          '`/deactivate` — Turn automatic moderation OFF.',
         ephemeral: interaction.inGuild()
       });
     }
@@ -459,6 +484,7 @@ client.on(Events.InteractionCreate, async interaction => {
           `**Ping:** ${client.ws.ping} ms\n` +
           `**Uptime:** ${hours}h ${minutes}m\n` +
           `**Connected servers:** ${client.guilds.cache.size}\n` +
+          `**Automatic moderation:** ${isModerationActive() ? 'ON' : 'OFF'}\n` +
           `**Memory usage:** ${(memory.rss / 1024 / 1024).toFixed(1)} MB`,
         ephemeral: interaction.inGuild()
       });
@@ -717,18 +743,18 @@ client.on(Events.InteractionCreate, async interaction => {
 
         const members = await guild.members.fetch();
 
-const memberMenu = new StringSelectMenuBuilder()
-  .setCustomId(`dm_member_select_${guild.id}`)
-  .setPlaceholder('Select a server member')
-  .setMinValues(1)
-  .setMaxValues(1)
-  .addOptions(
-    [...members.values()].slice(0, 25).map(member => ({
-      label: member.user.username.slice(0, 100),
-      description: member.user.bot ? 'Bot account' : 'Server member',
-      value: member.id
-    }))
-  );
+        const memberMenu = new StringSelectMenuBuilder()
+          .setCustomId(`dm_member_select_${guild.id}`)
+          .setPlaceholder('Select a server member')
+          .setMinValues(1)
+          .setMaxValues(1)
+          .addOptions(
+            [...members.values()].slice(0, 25).map(member => ({
+              label: member.user.username.slice(0, 100),
+              description: member.user.bot ? 'Bot account' : 'Server member',
+              value: member.id
+            }))
+          );
 
         await selected.update({
           content:
@@ -745,15 +771,15 @@ const memberMenu = new StringSelectMenuBuilder()
           time: 60000
         });
 
-      const member = await guild.members.fetch(memberSelected.values[0])
-  .catch(() => null);
+        const member = await guild.members.fetch(memberSelected.values[0])
+          .catch(() => null);
 
-if (!member) {
-  return memberSelected.update({
-    content: 'That member could not be found in the selected server.',
-    components: []
-  });
-}
+        if (!member) {
+          return memberSelected.update({
+            content: 'That member could not be found in the selected server.',
+            components: []
+          });
+        }
 
         const modal = new ModalBuilder()
           .setCustomId(`dm_message_${guild.id}_${member.id}`)
@@ -1245,4 +1271,3 @@ client.on(Events.Error, error => {
 });
 
 client.login(config.token);
-
