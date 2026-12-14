@@ -8,7 +8,7 @@ const { issueWarning } = require('./warningManager');
 const { log } = require('./logging');
 const { isModerationActive } = require('./moderationSwitch');
 
-// Load the abusive words dictionary.
+// Load abusive words dictionary.
 const abusiveWordsPath = path.join(
   __dirname,
   '../../knowledge/abusive-words.json'
@@ -25,7 +25,9 @@ try {
       word => typeof word === 'string' && word.trim()
     );
   } else {
-    console.error('Abusive words dictionary must be a JSON array.');
+    console.error(
+      '[MODERATION] Abusive words dictionary must be a JSON array.'
+    );
   }
 
   console.log(
@@ -146,7 +148,7 @@ function hasAllowedDomain(text, allowed = []) {
   });
 }
 
-// Normalise text before checking abusive language.
+// Normalise text and separate words.
 function normaliseText(text) {
   return String(text)
     .normalize('NFKC')
@@ -157,29 +159,16 @@ function normaliseText(text) {
     .replace(/\s+/g, ' ');
 }
 
-// Escape special regular-expression characters.
-function escapeRegex(text) {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-// Match complete words or phrases only.
-function buildBlockedPattern(word) {
-  const normalisedWord = normaliseText(word);
-
-  if (!normalisedWord) return null;
-
-  const escapedWord = escapeRegex(normalisedWord);
-
-  return new RegExp(
-    `(?:^|\\s)${escapedWord}(?=\\s|$)`,
-    'u'
-  );
-}
-
+// Strict exact-word matching only.
+// No partial words, similar words or multiword phrases.
 function containsBlockedLanguage(text, blockedWords = []) {
   const normalisedMessage = normaliseText(text);
 
   if (!normalisedMessage) return false;
+
+  const messageWords = new Set(
+    normalisedMessage.split(/\s+/)
+  );
 
   const allBlockedWords = [
     ...dictionaryWords,
@@ -196,13 +185,11 @@ function containsBlockedLanguage(text, blockedWords = []) {
   ];
 
   return uniqueWords.some(word => {
-    try {
-      const pattern = buildBlockedPattern(word);
-      return pattern ? pattern.test(normalisedMessage) : false;
-    } catch (error) {
-      console.error('Invalid abusive word pattern:', word, error);
-      return false;
-    }
+    // Ignore phrases containing multiple words.
+    if (word.includes(' ')) return false;
+
+    // Match only the complete word.
+    return messageWords.has(word);
   });
 }
 
@@ -233,7 +220,7 @@ async function issueAutoWarning(message, reason, policy) {
 }
 
 async function handleMessage(message) {
-  // Stop all automatic moderation when the switch is OFF.
+  // Stop automatic moderation when switch is OFF.
   if (!isModerationActive()) return;
 
   if (!message.guild || message.author.bot) return;
@@ -321,7 +308,7 @@ async function handleMessage(message) {
     return;
   }
 
-  // Abusive language moderation.
+  // Exact-word abusive language moderation.
   const abusePolicy = rules.abusive_language || {};
 
   if (
@@ -342,3 +329,4 @@ async function handleMessage(message) {
 }
 
 module.exports = { handleMessage };
+
