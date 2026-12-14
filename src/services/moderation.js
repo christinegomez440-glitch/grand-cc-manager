@@ -1,3 +1,4 @@
+
 const { PermissionFlagsBits } = require('discord.js');
 const fs = require('fs');
 const path = require('path');
@@ -5,6 +6,7 @@ const path = require('path');
 const { loadModerationRules } = require('./rules');
 const { issueWarning } = require('./warningManager');
 const { log } = require('./logging');
+const { isModerationActive } = require('./moderationSwitch');
 
 // Load the abusive words dictionary.
 const abusiveWordsPath = path.join(
@@ -71,7 +73,7 @@ function checkMassTagging(message, policy) {
 
 function extractUrls(text) {
   return text.match(
-    /(?:https?:\/\/|www\.)[^\s]+|(?<![@\w.-])(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}(?:\/[^\s]*)?/gi
+    /(?:https?:\/\/|www\.)[^\s]+|(?<![@\w\.-])(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}(?:\/[^\s]*)?/gi
   ) || [];
 }
 
@@ -133,11 +135,10 @@ function hasAllowedDomain(text, allowed = []) {
       return allowed.some(domain => {
         const cleanDomain = domain.toLowerCase().trim();
 
-        return cleanDomain &&
-          (
-            hostname === cleanDomain ||
-            hostname.endsWith(`.${cleanDomain}`)
-          );
+        return cleanDomain && (
+          hostname === cleanDomain ||
+          hostname.endsWith(`.${cleanDomain}`)
+        );
       });
     } catch {
       return false;
@@ -151,7 +152,7 @@ function normaliseText(text) {
     .normalize('NFKC')
     .toLowerCase()
     .replace(/[\u200B-\u200D\uFEFF]/g, '')
-    .replace(/([^\p{L}\p{N}])+/gu, ' ')
+    .replace(/([^\p{L}\p{N])+/gu, ' ')
     .trim();
 }
 
@@ -228,6 +229,9 @@ async function issueAutoWarning(message, reason, policy) {
 }
 
 async function handleMessage(message) {
+  // Stop all automatic moderation when the switch is OFF.
+  if (!isModerationActive()) return;
+
   if (!message.guild || message.author.bot) return;
 
   const rules = loadModerationRules();
@@ -334,4 +338,5 @@ async function handleMessage(message) {
 }
 
 module.exports = { handleMessage };
+
 
