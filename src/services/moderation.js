@@ -2,7 +2,7 @@
 const { PermissionFlagsBits } = require('discord.js');
 const fs = require('node:fs');
 const path = require('node:path');
-
+const { logEvidence } = require('./evidenceLogger');
 const { loadModerationRules } = require('./rules');
 const { issueWarning } = require('./warningManager');
 const { log } = require('./logging');
@@ -194,6 +194,9 @@ function containsBlockedLanguage(text, blockedWords = []) {
 
 // Handle a detected violation.
 async function issueAutoWarning(message, reason, policy, settings) {
+  // Save evidence before the original message is deleted.
+  await logEvidence(message, reason);
+
   if (policy.delete_message) {
     try {
       await message.delete();
