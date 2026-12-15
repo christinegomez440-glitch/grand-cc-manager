@@ -792,24 +792,50 @@ client.on(Events.InteractionCreate, async interaction => {
     // /HELP
     // ==========================================
 
-    if (commandName === 'help') {
+    
+    if (interaction.commandName === 'help') {
+      const helpMessage = `
+🤖 **GRAND CC MANAGER — COMMANDS**
+
+**General**
+/help — Show this help message
+/ping — Check bot response
+/status — View moderation status across approved servers
+/servers — List approved servers
+/serverinfo — View server information
+
+**Moderation Controls**
+/activate — Enable moderation for a server
+/deactivate — Disable moderation for a server
+/modsettings — Configure moderation features
+/settings — View a server's settings
+/aichannels — Select channels where AI can respond
+
+**Moderation Actions**
+/kick — Kick a member
+/ban — Ban a member
+/mute — Timeout a member
+/warn — Warn a member
+/warnings — View member warnings
+/clearwarns — Clear member warnings
+
+**Communication**
+/say — Send a message to a selected channel
+/dm — Send a direct message
+/announceall — Announce across approved servers
+
+**Other**
+/backup — Create a data backup
+
+⚠️ Commands are restricted to authorised bot owners.
+      `;
+
       return interaction.reply({
-        content:
-          '**Grand CC Manager — Owner Commands**\n\n' +
-          '`/help` — View this command guide.\n' +
-          '`/status` — Check bot status.\n' +
-          '`/backup` — Create a data backup.\n' +
-          '`/say` — Send a message to a selected channel.\n' +
-          '`/dm` — Message a member from a selected server.\n' +
-          '`/announceall` — Announce across selected approved servers.\n' +
-          '`/schedule` — Schedule an announcement.\n' +
-          '`/servers` — List connected servers.\n' +
-          '`/serverinfo` — View server information.\n' +
-          '`/activate` — Turn automatic moderation ON.\n' +
-          '`/deactivate` — Turn automatic moderation OFF.',
-        ephemeral: interaction.inGuild()
+        content: helpMessage,
+        ephemeral: true
       });
     }
+
 
     // ==========================================
     // /STATUS
