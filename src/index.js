@@ -665,7 +665,6 @@ client.on(Events.InteractionCreate, async interaction => {
 
       const currentChannels = getAiChannels(serverId);
 
-      // Preserve existing selections.
       const selectedChannels = new Set(
         currentChannels.filter(id =>
           textChannels.some(channel => channel.id === id)
@@ -674,20 +673,26 @@ client.on(Events.InteractionCreate, async interaction => {
 
       let currentPage = 0;
 
+      const allowedCustomIds = new Set([
+        `aichannels_select_${interaction.id}`,
+        `aichannels_prev_${interaction.id}`,
+        `aichannels_next_${interaction.id}`,
+        `aichannels_save_${interaction.id}`,
+        `aichannels_disable_${interaction.id}`
+      ]);
+
       const getPageChannels = () => {
         const start = currentPage * PAGE_SIZE;
         return textChannels.slice(start, start + PAGE_SIZE);
       };
 
-      const buildContent = () => {
-        return (
-          `**AI Channel Settings — ${guild.name}**\n\n` +
-          `Currently selected: **${selectedChannels.size} channel(s)**\n` +
-          `Page: **${currentPage + 1}/${totalPages}**\n\n` +
-          'Select the channels where the AI assistant is allowed to respond.\n' +
-          'Your selections will be preserved when changing pages.'
-        );
-      };
+      const buildContent = () => (
+        `**AI Channel Settings — ${guild.name}**\n\n` +
+        `Currently selected: **${selectedChannels.size} channel(s)**\n` +
+        `Page: **${currentPage + 1}/${totalPages}**\n\n` +
+        'Select the channels where the AI assistant is allowed to respond.\n' +
+        'Your selections will be preserved when changing pages.'
+      );
 
       const buildComponents = () => {
         const pageChannels = getPageChannels();
@@ -750,18 +755,14 @@ client.on(Events.InteractionCreate, async interaction => {
           const selected = await response.awaitMessageComponent({
             filter: i =>
               i.user.id === interaction.user.id &&
-              i.customId.startsWith(`aichannels_` + (
-                i.customId.split('_')[1] === 'select' ? 'select_' :
-                i.customId.split('_')[1] + '_'
-              )) &&
-              i.customId.endsWith(interaction.id),
+              allowedCustomIds.has(i.customId),
             time: 120000
           });
 
           if (selected.customId === `aichannels_select_${interaction.id}`) {
             const pageChannelIds = getPageChannels().map(channel => channel.id);
 
-            // Update only the channels on the current page.
+            // Change selections only on the current page.
             for (const id of pageChannelIds) {
               selectedChannels.delete(id);
             }
@@ -807,10 +808,17 @@ client.on(Events.InteractionCreate, async interaction => {
 
             setAiChannels(serverId, savedChannels);
 
-            const channelNames = textChannels
+            const selectedNames = textChannels
               .filter(channel => selectedChannels.has(channel.id))
-              .map(channel => `• #${channel.name}`)
-              .join('\n');
+              .map(channel => `• #${channel.name}`);
+
+            let channelNames = selectedNames.join('\n');
+
+            if (channelNames.length > 1400) {
+              channelNames =
+                selectedNames.slice(0, 40).join('\n') +
+                `\n...and ${selectedNames.length - 40} more channel(s).`;
+            }
 
             return selected.update({
               content:
@@ -832,9 +840,7 @@ client.on(Events.InteractionCreate, async interaction => {
           }
         }
       } catch (error) {
-        if (error.code !== 'InteractionCollectorError') {
-          console.error('AI channel selection error:', error);
-        }
+        console.error('AI channel selection error:', error);
 
         return interaction.editReply({
           content: 'Selection expired. Please run `/aichannels` again.',
