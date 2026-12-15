@@ -836,6 +836,82 @@ client.on(Events.InteractionCreate, async interaction => {
       });
     }
 
+    if (interaction.commandName === 'backup') {
+      try {
+        const fs = require('node:fs');
+        const path = require('node:path');
+        const { AttachmentBuilder } = require('discord.js');
+
+        const dataPath = path.resolve(config.dataDir);
+
+        if (!fs.existsSync(dataPath)) {
+          return interaction.reply({
+            content: 'No data folder found. Nothing to back up.',
+            ephemeral: true
+          });
+        }
+
+        const files = fs.readdirSync(dataPath)
+          .filter(file => file.endsWith('.json'));
+
+        if (files.length === 0) {
+          return interaction.reply({
+            content: 'No JSON data files found to back up.',
+            ephemeral: true
+          });
+        }
+
+        const backupData = {};
+
+        for (const file of files) {
+          const filePath = path.join(dataPath, file);
+          backupData[file] = JSON.parse(
+            fs.readFileSync(filePath, 'utf8')
+          );
+        }
+
+        const backup = {
+          application: 'Grand CC Manager',
+          createdAt: new Date().toISOString(),
+          files: backupData
+        };
+
+        const buffer = Buffer.from(
+          JSON.stringify(backup, null, 2),
+          'utf8'
+        );
+
+        if (buffer.length > 8 * 1024 * 1024) {
+          return interaction.reply({
+            content: 'Backup is larger than 8 MB.',
+            ephemeral: true
+          });
+        }
+
+        const timestamp = new Date()
+          .toISOString()
+          .replace(/[:.]/g, '-');
+
+        const attachment = new AttachmentBuilder(buffer, {
+          name: `grand-cc-backup-${timestamp}.json`
+        });
+
+        return interaction.reply({
+          content: '✅ **Grand CC Manager backup created successfully.**',
+          files: [attachment],
+          ephemeral: true
+        });
+
+      } catch (error) {
+        console.error('[BACKUP ERROR]', error);
+
+        return interaction.reply({
+          content: '❌ Backup failed. Check the bot logs.',
+          ephemeral: true
+        });
+      }
+    }
+
 
     // ==========================================
     // /STATUS
