@@ -6,11 +6,12 @@ const {
 } = require('discord.js');
 
 const APPROVED_SERVERS = [
-  '1483485130981900389',
-  '1530131306678059111',
-  '1433841515997692068',
-  '1280539095432691722',
-  '1336374528934285504'
+  { name: 'Server 1', value: '1280539095432691722' },
+  { name: 'Server 3', value: '1337687788853788733' },
+  { name: 'Server 4', value: '1387829770410004640' },
+  { name: 'Server 6', value: '1388642614634352750' },
+  { name: 'Server Test', value: '1483485130981900389' },
+  { name: 'Server Seniors', value: '1530131306678059111' }
 ];
 
 const guildOnly = builder =>
@@ -40,12 +41,7 @@ const addServerOption = builder =>
       .setName('server_id')
       .setDescription('Select the approved server.')
       .setRequired(true)
-      .addChoices(
-        ...APPROVED_SERVERS.map((id, index) => ({
-          name: `Approved Server ${index + 1}`,
-          value: id
-        }))
-      )
+      .addChoices(...APPROVED_SERVERS)
   );
 
 const commands = [
