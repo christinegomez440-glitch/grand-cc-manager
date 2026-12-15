@@ -95,10 +95,7 @@ function startBridge(client) {
         });
       }
 
-      const url = new URL(
-        req.url,
-        'http://localhost'
-      );
+      const url = new URL(req.url, 'http://localhost');
 
       if (req.method === 'GET' &&
           url.pathname === '/bridge/status') {
@@ -147,8 +144,7 @@ function startBridge(client) {
             ].includes(channel.type)
           )
           .filter(channel => {
-            const permissions =
-              channel.permissionsFor(client.user);
+            const permissions = channel.permissionsFor(client.user);
 
             return permissions?.has(
               PermissionFlagsBits.SendMessages
@@ -162,10 +158,129 @@ function startBridge(client) {
         return sendJson(res, 200, { channels });
       }
 
+      // Search members in an approved server.
+      if (req.method === 'GET' &&
+          url.pathname === '/bridge/members') {
+        const guildId = url.searchParams.get('guildId');
+        const query = (url.searchParams.get('query') || '').trim();
+
+        if (!APPROVED_SERVER_IDS.includes(guildId)) {
+          return sendJson(res, 403, {
+            error: 'Server not approved.'
+          });
+        }
+
+        if (query.length < 2 || query.length > 32) {
+          return sendJson(res, 400, {
+            error: 'Search must be between 2 and 32 characters.'
+          });
+        }
+
+        const guild = client.guilds.cache.get(guildId);
+
+        if (!guild) {
+          return sendJson(res, 404, {
+            error: 'Server not found.'
+          });
+        }
+
+        const members = await guild.members.fetch({
+          query,
+          limit: 20
+        });
+
+        const results = members
+          .filter(member => !member.user.bot)
+          .map(member => ({
+            id: member.id,
+            username: member.user.username,
+            displayName: member.displayName,
+            tag: member.user.tag
+          }));
+
+        return sendJson(res, 200, {
+          members: results
+        });
+      }
+
+      // Send a DM to a member of the selected approved server.
+      if (req.method === 'POST' &&
+          url.pathname === '/bridge/dm') {
+        const { guildId, userId, content } = await readBody(req);
+
+        if (!APPROVED_SERVER_IDS.includes(guildId)) {
+          return sendJson(res, 403, {
+            error: 'Server not approved.'
+          });
+        }
+
+        if (
+          typeof userId !== 'string' ||
+          typeof content !== 'string' ||
+          !content.trim() ||
+          content.length > 2000
+        ) {
+          return sendJson(res, 400, {
+            error: 'Invalid user or message.'
+          });
+        }
+
+        const guild = client.guilds.cache.get(guildId);
+
+        if (!guild) {
+          return sendJson(res, 404, {
+            error: 'Server not found.'
+          });
+        }
+
+        let member;
+
+        try {
+          member = await guild.members.fetch(userId);
+        } catch {
+          return sendJson(res, 404, {
+            error: 'That user is not a member of this server.'
+          });
+        }
+
+        if (!member || member.user.bot) {
+          return sendJson(res, 400, {
+            error: 'Cannot DM this user.'
+          });
+        }
+
+        if (member.id === client.user.id) {
+          return sendJson(res, 400, {
+            error: 'The bot cannot DM itself.'
+          });
+        }
+
+        try {
+          await member.user.send({
+            content: content.trim(),
+            allowedMentions: { parse: [] }
+          });
+        } catch (error) {
+          if (error.code === 50007) {
+            return sendJson(res, 403, {
+              error: 'This member does not allow direct messages from the bot.'
+            });
+          }
+
+          throw error;
+        }
+
+        return sendJson(res, 200, {
+          success: true,
+          userId: member.id,
+          username: member.user.tag,
+          serverId: guild.id
+        });
+      }
+
       if (req.method === 'POST' &&
           url.pathname === '/bridge/send') {
-        const { guildId, channelId, content } =
-          await readBody(req);
+        const { guildId, channelId, content } = await readBody(req);
 
         if (!APPROVED_SERVER_IDS.includes(guildId)) {
           return sendJson(res, 403, {
@@ -200,8 +315,7 @@ function startBridge(client) {
           });
         }
 
-        const permissions =
-          channel.permissionsFor(client.user);
+        const permissions = channel.permissionsFor(client.user);
 
         if (!permissions?.has(
           PermissionFlagsBits.SendMessages
