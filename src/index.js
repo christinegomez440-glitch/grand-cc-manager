@@ -42,11 +42,12 @@ if (
 const pendingAnnouncements = new Map();
 
 const APPROVED_SERVER_IDS = [
-  '1483485130981900389',
-  '1530131306678059111',
-  '1433841515997692068',
-  '1280539095432691722',
-  '1336374528934285504'
+  '1280539095432691722', // Server 1
+  '1337687788853788733', // Server 3
+  '1387829770410004640', // Server 4
+  '1388642614634352750', // Server 6
+  '1483485130981900389', // Server Test
+  '1530131306678059111'  // Server Seniors
 ];
 
 const client = new Client({
@@ -1271,7 +1272,7 @@ client.on(Events.InteractionCreate, async interaction => {
 
       if (!guilds.length) {
         return interaction.reply({
-          content: 'None of the five approved servers are currently connected.'
+          content: 'None of the six approved servers are currently connected.'
         });
       }
 
