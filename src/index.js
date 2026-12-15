@@ -1,4 +1,8 @@
-const { handleAiMessage } = require('./services/aiChat');
+const {
+  handleAiMessage,
+  getAiChannels,
+  setAiChannels
+} = require('./services/aiChat');
 const { startBridge } = require('./services/bridgeServer');
 const {
   Client,
@@ -608,6 +612,129 @@ client.on(Events.InteractionCreate, async interaction => {
 
         return interaction.editReply({
           content: 'Selection expired. Please run `/modsettings` again.',
+          components: []
+        }).catch(() => {});
+      }
+    }
+
+    // ==========================================
+    // /AICHANNELS
+    // ==========================================
+
+    if (commandName === 'aichannels') {
+      const serverId = interaction.options.getString('server_id', true);
+
+      if (!APPROVED_SERVER_IDS.includes(serverId)) {
+        return interaction.reply({
+          content: 'That server is not on the approved server list.',
+          ephemeral: true
+        });
+      }
+
+      const guild = await client.guilds.fetch(serverId).catch(() => null);
+
+      if (!guild) {
+        return interaction.reply({
+          content: 'The bot is not connected to that server.',
+          ephemeral: true
+        });
+      }
+
+      const channels = await guild.channels.fetch();
+
+      const textChannels = [...channels.values()]
+        .filter(channel =>
+          channel &&
+          (
+            channel.type === ChannelType.GuildText ||
+            channel.type === ChannelType.GuildAnnouncement
+          )
+        )
+        .sort((a, b) => a.name.localeCompare(b.name));
+
+      if (!textChannels.length) {
+        return interaction.reply({
+          content: 'No text channels were found in that server.',
+          ephemeral: true
+        });
+      }
+
+      const currentChannels = getAiChannels(serverId);
+
+      const menu = new StringSelectMenuBuilder()
+        .setCustomId(`aichannels_select_${interaction.id}`)
+        .setPlaceholder('Select channels where AI can respond')
+        .setMinValues(1)
+        .setMaxValues(Math.min(textChannels.length, 25))
+        .addOptions(
+          textChannels.slice(0, 25).map(channel => ({
+            label: `#${channel.name}`.slice(0, 100),
+            value: channel.id,
+            default: currentChannels.includes(channel.id)
+          }))
+        );
+
+      const disableButton = new ButtonBuilder()
+        .setCustomId(`aichannels_disable_${interaction.id}`)
+        .setLabel('Disable AI in this server')
+        .setStyle(ButtonStyle.Danger);
+
+      const response = await interaction.reply({
+        content:
+          `**AI Channel Settings — ${guild.name}**\n\n` +
+          `Currently selected: **${currentChannels.length} channel(s)**\n\n` +
+          'Select the channels where the AI assistant is allowed to respond.\n' +
+          'You can select multiple channels. Only the first 25 text channels are shown.',
+        components: [
+          new ActionRowBuilder().addComponents(menu),
+          new ActionRowBuilder().addComponents(disableButton)
+        ],
+        ephemeral: interaction.inGuild(),
+        fetchReply: true
+      });
+
+      try {
+        const selected = await response.awaitMessageComponent({
+          filter: i =>
+            i.user.id === interaction.user.id &&
+            (
+              i.customId === `aichannels_select_${interaction.id}` ||
+              i.customId === `aichannels_disable_${interaction.id}`
+            ),
+          time: 120000
+        });
+
+        if (selected.customId === `aichannels_disable_${interaction.id}`) {
+          setAiChannels(serverId, []);
+
+          return selected.update({
+            content: `⏸️ AI assistant is now **disabled** in **${guild.name}**.`,
+            components: []
+          });
+        }
+
+        const selectedChannelIds = selected.values.filter(channelId =>
+          textChannels.some(channel => channel.id === channelId)
+        );
+
+        setAiChannels(serverId, selectedChannelIds);
+
+        return selected.update({
+          content:
+            `✅ AI assistant channels updated for **${guild.name}**.\n\n` +
+            selectedChannelIds.map(channelId => {
+              const channel = guild.channels.cache.get(channelId);
+              return channel ? `• #${channel.name}` : null;
+            }).filter(Boolean).join('\n') +
+            '\n\nAI will only respond in these selected channels.',
+          components: []
+        });
+
+      } catch (error) {
+        console.error('AI channel selection error:', error);
+
+        return interaction.editReply({
+          content: 'Selection expired. Please run `/aichannels` again.',
           components: []
         }).catch(() => {});
       }
