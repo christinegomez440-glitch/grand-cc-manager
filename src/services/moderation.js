@@ -1,12 +1,12 @@
 
 const { PermissionFlagsBits } = require('discord.js');
-const fs = require('fs');
-const path = require('path');
+const fs = require('node:fs');
+const path = require('node:path');
 
 const { loadModerationRules } = require('./rules');
 const { issueWarning } = require('./warningManager');
 const { log } = require('./logging');
-const { isModerationActive } = require('./moderationSwitch');
+const { getModerationSettings } = require('./moderationSwitch');
 
 // Load abusive words dictionary.
 const abusiveWordsPath = path.join(
@@ -160,7 +160,6 @@ function normaliseText(text) {
 }
 
 // Strict exact-word matching only.
-// No partial words, similar words or multiword phrases.
 function containsBlockedLanguage(text, blockedWords = []) {
   const normalisedMessage = normaliseText(text);
 
@@ -193,23 +192,33 @@ function containsBlockedLanguage(text, blockedWords = []) {
   });
 }
 
-async function issueAutoWarning(message, reason, policy) {
+async function issueAutoWarning(
+  message,
+  reason,
+  policy,
+  settings
+) {
   if (policy.delete_message) {
     try {
       await message.delete();
     } catch (error) {
-      console.error('Message deletion failed:', error);
+      console.error('[MODERATION] Message deletion failed:', error.message);
     }
   }
 
-  if (policy.warn) {
+  // Automatic warnings have their own independent switch.
+  if (policy.warn && settings.features.autoWarnings) {
     await issueWarning(
       message.guild,
       message.author,
       'AUTO_MODERATION',
       reason,
       message.client,
-      message.channel
+      message.channel,
+      {
+        autoBan: settings.features.autoBan,
+        warningLimit: 3
+      }
     );
   }
 
@@ -220,9 +229,6 @@ async function issueAutoWarning(message, reason, policy) {
 }
 
 async function handleMessage(message) {
-  // Stop automatic moderation when switch is OFF.
-  if (!isModerationActive()) return;
-
   if (!message.guild || message.author.bot) return;
 
   const rules = loadModerationRules();
@@ -231,6 +237,14 @@ async function handleMessage(message) {
   const approvedGuilds = rules.enabled_guild_ids || [];
 
   if (!approvedGuilds.includes(message.guild.id)) return;
+
+  // Load settings belonging to this individual server.
+  const settings = getModerationSettings(message.guild.id);
+
+  // Master moderation switch.
+  if (!settings.active) return;
+
+  const features = settings.features;
 
   const exemptUsers = rules.exempt_user_ids || [];
   const exemptRoles = rules.exempt_roles || [];
@@ -253,14 +267,19 @@ async function handleMessage(message) {
   // Mass tagging moderation.
   const massTagPolicy = rules.mass_tagging || {};
 
-  if (checkMassTagging(message, massTagPolicy)) {
+  if (
+    features.massTagging &&
+    massTagPolicy.enabled &&
+    checkMassTagging(message, massTagPolicy)
+  ) {
     await issueAutoWarning(
       message,
       'Mass tagging is not allowed. Please avoid repeatedly mentioning members.',
       {
         ...massTagPolicy,
         delete_message: false
-      }
+      },
+      settings
     );
 
     return;
@@ -270,6 +289,7 @@ async function handleMessage(message) {
   const linkPolicy = rules.links || {};
 
   if (
+    features.linkFiltering &&
     linkPolicy.enabled &&
     hasUrl(text) &&
     !containsOnlyGifLinks(text) &&
@@ -281,7 +301,8 @@ async function handleMessage(message) {
     await issueAutoWarning(
       message,
       'Posting links is not allowed.',
-      linkPolicy
+      linkPolicy,
+      settings
     );
 
     return;
@@ -293,16 +314,21 @@ async function handleMessage(message) {
   const phrases = (adPolicy.detect_phrases || [])
     .map(x => x.toLowerCase());
 
-  const advertising = adPolicy.enabled && (
-    (adPolicy.detect_invites && hasInvite(text)) ||
-    phrases.some(phrase => text.toLowerCase().includes(phrase))
+  const advertising = (
+    features.serverAdvertising &&
+    adPolicy.enabled &&
+    (
+      (adPolicy.detect_invites && hasInvite(text)) ||
+      phrases.some(phrase => text.toLowerCase().includes(phrase))
+    )
   );
 
   if (advertising) {
     await issueAutoWarning(
       message,
       'Server advertising is not allowed.',
-      adPolicy
+      adPolicy,
+      settings
     );
 
     return;
@@ -312,6 +338,7 @@ async function handleMessage(message) {
   const abusePolicy = rules.abusive_language || {};
 
   if (
+    features.abusiveLanguage &&
     abusePolicy.enabled &&
     containsBlockedLanguage(
       text,
@@ -321,7 +348,8 @@ async function handleMessage(message) {
     await issueAutoWarning(
       message,
       'Using prohibited abusive language.',
-      abusePolicy
+      abusePolicy,
+      settings
     );
 
     return;
@@ -329,4 +357,3 @@ async function handleMessage(message) {
 }
 
 module.exports = { handleMessage };
-
