@@ -19,7 +19,12 @@ const { getWarnings, clearWarnings } = require('./services/storage');
 const { issueWarning } = require('./services/warningManager');
 const { handleMessage } = require('./services/moderation');
 const { log } = require('./services/logging');
-const { setModerationActive, isModerationActive } = require('./services/moderationSwitch');
+const {
+  setModerationActive,
+  isModerationActive,
+  getModerationSettings,
+  setFeatureEnabled
+} = require('./services/moderationSwitch');
 
 if (
   config.ownerIds.length < 1 ||
@@ -488,6 +493,125 @@ client.on(Events.InteractionCreate, async interaction => {
       });
     }
 
+
+    // ==========================================
+    // /MODSETTINGS
+    // ==========================================
+
+    if (commandName === 'modsettings') {
+      const serverId = interaction.options.getString('server_id', true);
+
+      if (!APPROVED_SERVER_IDS.includes(serverId)) {
+        return interaction.reply({
+          content: 'That server is not on the approved server list.',
+          ephemeral: true
+        });
+      }
+
+      const guild = await client.guilds.fetch(serverId).catch(() => null);
+
+      if (!guild) {
+        return interaction.reply({
+          content: 'The bot is not connected to that server.',
+          ephemeral: true
+        });
+      }
+
+      const featureNames = {
+        massTagging: 'Mass tagging',
+        linkFiltering: 'Link filtering',
+        serverAdvertising: 'Server advertising',
+        abusiveLanguage: 'Abusive language',
+        autoWarnings: 'Automatic warnings',
+        autoBan: 'Automatic ban at 3 warnings'
+      };
+
+      const settings = getModerationSettings(serverId);
+
+      const menu = new StringSelectMenuBuilder()
+        .setCustomId(`modsettings_feature_${interaction.id}`)
+        .setPlaceholder('Select a moderation feature')
+        .addOptions(
+          Object.entries(featureNames).map(([key, name]) => ({
+            label: name,
+            value: key,
+            description: `${settings.features[key] ? 'Currently ON' : 'Currently OFF'}`
+          }))
+        );
+
+      const response = await interaction.reply({
+        content:
+          `**Moderation Settings — ${guild.name}**\n\n` +
+          `Master moderation: **${settings.active ? 'ON' : 'OFF'}**\n\n` +
+          'Select a feature to change its setting:',
+        components: [
+          new ActionRowBuilder().addComponents(menu)
+        ],
+        ephemeral: interaction.inGuild(),
+        fetchReply: true
+      });
+
+      try {
+        const selected = await response.awaitMessageComponent({
+          filter: i =>
+            i.user.id === interaction.user.id &&
+            i.customId === `modsettings_feature_${interaction.id}`,
+          time: 60000
+        });
+
+        const feature = selected.values[0];
+        const current = getModerationSettings(serverId).features[feature];
+
+        const buttons = new ActionRowBuilder().addComponents(
+          new ButtonBuilder()
+            .setCustomId(`modsettings_on_${interaction.id}`)
+            .setLabel('Turn ON')
+            .setStyle(ButtonStyle.Success)
+            .setDisabled(current),
+          new ButtonBuilder()
+            .setCustomId(`modsettings_off_${interaction.id}`)
+            .setLabel('Turn OFF')
+            .setStyle(ButtonStyle.Danger)
+            .setDisabled(!current)
+        );
+
+        await selected.update({
+          content:
+            `**${featureNames[feature]} — ${guild.name}**\n\n` +
+            `Current setting: **${current ? 'ON' : 'OFF'}**\n\n` +
+            'Choose the new setting:',
+          components: [buttons]
+        });
+
+        const button = await response.awaitMessageComponent({
+          filter: i =>
+            i.user.id === interaction.user.id &&
+            (
+              i.customId === `modsettings_on_${interaction.id}` ||
+              i.customId === `modsettings_off_${interaction.id}`
+            ),
+          time: 60000
+        });
+
+        const enabled = button.customId.includes('_on_');
+
+        setFeatureEnabled(serverId, feature, enabled);
+
+        return button.update({
+          content:
+            `✅ **${featureNames[feature]}** is now **${enabled ? 'ON' : 'OFF'}** for **${guild.name}**.`,
+          components: []
+        });
+
+      } catch (error) {
+        console.error('Modsettings selection error:', error);
+
+        return interaction.editReply({
+          content: 'Selection expired. Please run `/modsettings` again.',
+          components: []
+        }).catch(() => {});
+      }
+    }
 
     // ==========================================
     // /HELP
