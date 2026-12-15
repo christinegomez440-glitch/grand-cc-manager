@@ -5,21 +5,25 @@ const {
   ApplicationIntegrationType
 } = require('discord.js');
 
+const APPROVED_SERVERS = [
+  { name: 'Server 1', value: '1483485130981900389' },
+  { name: 'Server 2', value: '1530131306678059111' },
+  { name: 'Server 3', value: '1433841515997692068' },
+  { name: 'Server 4', value: '1280539095432691722' },
+  { name: 'Server 5', value: '1336374528934285504' }
+];
+
+const addServerOption = option =>
+  option
+    .setName('server_id')
+    .setDescription('Select the approved server.')
+    .setRequired(true)
+    .addChoices(...APPROVED_SERVERS);
+
 const guildOnly = builder =>
   builder
     .setIntegrationTypes(ApplicationIntegrationType.GuildInstall)
     .setContexts(InteractionContextType.Guild);
-
-const guildAndDM = builder =>
-  builder
-    .setIntegrationTypes(
-      ApplicationIntegrationType.GuildInstall,
-      ApplicationIntegrationType.UserInstall
-    )
-    .setContexts(
-      InteractionContextType.Guild,
-      InteractionContextType.BotDM
-    );
 
 const ownerDM = builder =>
   builder
@@ -108,33 +112,6 @@ const commands = [
       )
   ),
 
-  guildAndDM(
-    new SlashCommandBuilder()
-      .setName('broadcast')
-      .setDescription('Send an announcement to a server channel.')
-      .addStringOption(o =>
-        o.setName('message')
-          .setDescription('Announcement text')
-          .setMaxLength(1900)
-          .setRequired(true)
-      )
-      .addChannelOption(o =>
-        o.setName('channel')
-          .setDescription('Destination channel')
-          .setRequired(false)
-      )
-      .addStringOption(o =>
-        o.setName('server_id')
-          .setDescription('Destination server ID (DM only)')
-          .setRequired(false)
-      )
-      .addStringOption(o =>
-        o.setName('channel_id')
-          .setDescription('Destination channel ID (DM only)')
-          .setRequired(false)
-      )
-  ),
-
   ownerDM(
     new SlashCommandBuilder()
       .setName('help')
@@ -173,12 +150,6 @@ const commands = [
 
   ownerDM(
     new SlashCommandBuilder()
-      .setName('schedule')
-      .setDescription('Schedule an announcement.')
-  ),
-
-  ownerDM(
-    new SlashCommandBuilder()
       .setName('servers')
       .setDescription('View all servers where the bot is installed.')
   ),
@@ -192,13 +163,70 @@ const commands = [
   ownerDM(
     new SlashCommandBuilder()
       .setName('activate')
-      .setDescription('Activate automatic moderation.')
+      .setDescription('Activate automatic moderation for one server.')
+      .addStringOption(addServerOption)
   ),
 
   ownerDM(
     new SlashCommandBuilder()
       .setName('deactivate')
-      .setDescription('Deactivate automatic moderation.')
+      .setDescription('Deactivate automatic moderation for one server.')
+      .addStringOption(addServerOption)
+  ),
+
+  ownerDM(
+    new SlashCommandBuilder()
+      .setName('modsettings')
+      .setDescription('Enable or disable an individual moderation feature.')
+      .addStringOption(addServerOption)
+      .addStringOption(o =>
+        o.setName('feature')
+          .setDescription('Select the moderation feature.')
+          .setRequired(true)
+          .addChoices(
+            { name: 'Master moderation', value: 'master' },
+            { name: 'Mass tagging', value: 'mass_tagging' },
+            { name: 'Link filtering', value: 'link_filtering' },
+            { name: 'Server advertising', value: 'server_advertising' },
+            { name: 'Abusive language', value: 'abusive_language' },
+            { name: 'Automatic warnings', value: 'automatic_warnings' },
+            { name: 'Automatic ban (3 warnings)', value: 'auto_ban' }
+          )
+      )
+      .addBooleanOption(o =>
+        o.setName('enabled')
+          .setDescription('Turn this feature on or off.')
+          .setRequired(true)
+      )
+  ),
+
+  ownerDM(
+    new SlashCommandBuilder()
+      .setName('aichannels')
+      .setDescription('Manage the channels where the AI assistant can respond.')
+      .addStringOption(addServerOption)
+      .addStringOption(o =>
+        o.setName('action')
+          .setDescription('Choose what to do.')
+          .setRequired(true)
+          .addChoices(
+            { name: 'Add channel', value: 'add' },
+            { name: 'Remove channel', value: 'remove' },
+            { name: 'List channels', value: 'list' }
+          )
+      )
+      .addStringOption(o =>
+        o.setName('channel_id')
+          .setDescription('Discord channel ID (required for add/remove).')
+          .setRequired(false)
+      )
+  ),
+
+  ownerDM(
+    new SlashCommandBuilder()
+      .setName('settings')
+      .setDescription('View moderation and AI settings for a server.')
+      .addStringOption(addServerOption)
   )
 ];
 
