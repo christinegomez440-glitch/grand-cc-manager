@@ -4,11 +4,12 @@ const crypto = require('crypto');
 const { ChannelType, PermissionFlagsBits } = require('discord.js');
 
 const APPROVED_SERVER_IDS = [
-  '1483485130981900389',
-  '1530131306678059111',
-  '1433841515997692068',
-  '1280539095432691722',
-  '1336374528934285504'
+  '1280539095432691722', // Server 1
+  '1337687788853788733', // Server 3
+  '1387829770410004640', // Server 4
+  '1388642614634352750', // Server 6
+  '1483485130981900389', // Server Test
+  '1530131306678059111'  // Server Seniors
 ];
 
 function startBridge(client) {
