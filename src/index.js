@@ -815,22 +815,28 @@ client.on(Events.InteractionCreate, async interaction => {
     // /STATUS
     // ==========================================
 
-    if (commandName === 'status') {
-      const memory = process.memoryUsage();
-      const uptime = Math.floor((client.uptime || 0) / 1000);
-      const hours = Math.floor(uptime / 3600);
-      const minutes = Math.floor((uptime % 3600) / 60);
+   
+    if (interaction.commandName === 'status') {
+      const statusLines = await Promise.all(
+        APPROVED_SERVER_IDS.map(async serverId => {
+          let serverName = `Server ${serverId}`;
+
+          try {
+            const guild = await client.guilds.fetch(serverId);
+            serverName = guild.name;
+          } catch (error) {
+            // Keep the server ID if the guild cannot be fetched.
+          }
+
+          const settings = getModerationSettings(serverId);
+
+          return `${settings.active ? '🟢' : '🔴'} **${serverName}**\nModeration: ${settings.active ? 'ON' : 'OFF'}\n`;
+        })
+      );
 
       return interaction.reply({
-        content:
-          '**Grand CC Manager Status**\n\n' +
-          `**Status:** ${client.isReady() ? 'Online' : 'Not ready'}\n` +
-          `**Ping:** ${client.ws.ping} ms\n` +
-          `**Uptime:** ${hours}h ${minutes}m\n` +
-          `**Connected servers:** ${client.guilds.cache.size}\n` +
-          `**Automatic moderation:** ${isModerationActive() ? 'ON' : 'OFF'}\n` +
-          `**Memory usage:** ${(memory.rss / 1024 / 1024).toFixed(1)} MB`,
-        ephemeral: interaction.inGuild()
+        content: `📊 **GRAND CC MANAGER — MODERATION STATUS**\n\n${statusLines.join('\n')}`,
+        ephemeral: true
       });
     }
 
