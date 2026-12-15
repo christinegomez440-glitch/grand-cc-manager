@@ -192,12 +192,8 @@ function containsBlockedLanguage(text, blockedWords = []) {
   });
 }
 
-async function issueAutoWarning(
-  message,
-  reason,
-  policy,
-  settings
-) {
+// Handle a detected violation.
+async function issueAutoWarning(message, reason, policy, settings) {
   if (policy.delete_message) {
     try {
       await message.delete();
@@ -208,18 +204,22 @@ async function issueAutoWarning(
 
   // Automatic warnings have their own independent switch.
   if (policy.warn && settings.features.autoWarnings) {
-    await issueWarning(
-      message.guild,
-      message.author,
-      'AUTO_MODERATION',
-      reason,
-      message.client,
-      message.channel,
-      {
-        autoBan: settings.features.autoBan,
-        warningLimit: 3
-      }
-    );
+    try {
+      await issueWarning(
+        message.guild,
+        message.author,
+        'AUTO_MODERATION',
+        reason,
+        message.client,
+        message.channel,
+        {
+          autoBan: settings.features.autoBan,
+          warningLimit: 3
+        }
+      );
+    } catch (error) {
+      console.error('[MODERATION] Warning processing failed:', error);
+    }
   }
 
   await log(
@@ -238,13 +238,11 @@ async function handleMessage(message) {
 
   if (!approvedGuilds.includes(message.guild.id)) return;
 
-  // Load settings belonging to this individual server.
+  // Load settings for this individual server.
   const settings = getModerationSettings(message.guild.id);
 
   // Master moderation switch.
   if (!settings.active) return;
-
-  const features = settings.features;
 
   const exemptUsers = rules.exempt_user_ids || [];
   const exemptRoles = rules.exempt_roles || [];
@@ -268,8 +266,7 @@ async function handleMessage(message) {
   const massTagPolicy = rules.mass_tagging || {};
 
   if (
-    features.massTagging &&
-    massTagPolicy.enabled &&
+    settings.features.massTagging &&
     checkMassTagging(message, massTagPolicy)
   ) {
     await issueAutoWarning(
@@ -289,7 +286,7 @@ async function handleMessage(message) {
   const linkPolicy = rules.links || {};
 
   if (
-    features.linkFiltering &&
+    settings.features.linkFiltering &&
     linkPolicy.enabled &&
     hasUrl(text) &&
     !containsOnlyGifLinks(text) &&
@@ -314,14 +311,11 @@ async function handleMessage(message) {
   const phrases = (adPolicy.detect_phrases || [])
     .map(x => x.toLowerCase());
 
-  const advertising = (
-    features.serverAdvertising &&
-    adPolicy.enabled &&
-    (
+  const advertising = settings.features.serverAdvertising &&
+    adPolicy.enabled && (
       (adPolicy.detect_invites && hasInvite(text)) ||
       phrases.some(phrase => text.toLowerCase().includes(phrase))
-    )
-  );
+    );
 
   if (advertising) {
     await issueAutoWarning(
@@ -338,7 +332,7 @@ async function handleMessage(message) {
   const abusePolicy = rules.abusive_language || {};
 
   if (
-    features.abusiveLanguage &&
+    settings.features.abusiveLanguage &&
     abusePolicy.enabled &&
     containsBlockedLanguage(
       text,
