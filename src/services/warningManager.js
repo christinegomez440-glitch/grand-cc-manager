@@ -3,7 +3,15 @@ const { EmbedBuilder } = require('discord.js');
 const { addWarning } = require('./storage');
 const { log } = require('./logging');
 
-async function issueWarning(guild, user, moderatorId, reason, client, channel) {
+async function issueWarning(
+  guild,
+  user,
+  moderatorId,
+  reason,
+  client,
+  channel,
+  options = {}
+) {
   const warnings = addWarning(
     guild.id,
     user.id,
@@ -11,19 +19,22 @@ async function issueWarning(guild, user, moderatorId, reason, client, channel) {
     reason
   );
 
+  const autoBanEnabled = options.autoBan !== false;
+  const warningLimit = options.warningLimit || 3;
+
   console.log(
-    `[WARNING SYSTEM] ${user.tag}: ${warnings.length}/3 warnings`
+    `[WARNING SYSTEM] ${user.tag}: ${warnings.length}/${warningLimit} warnings`
   );
 
   let banned = false;
   let banError = null;
 
-  if (warnings.length >= 3) {
+  if (autoBanEnabled && warnings.length >= warningLimit) {
     console.log(`[WARNING SYSTEM] Attempting permanent ban for ${user.tag}`);
 
     try {
       await guild.members.ban(user.id, {
-        reason: `Automatic permanent ban: reached 3 warnings. Latest violation: ${reason}`
+        reason: `Automatic permanent ban: reached ${warningLimit} warnings. Latest violation: ${reason}`
       });
 
       banned = true;
@@ -51,7 +62,7 @@ async function issueWarning(guild, user, moderatorId, reason, client, channel) {
     .setTitle('⚠️ Warning Notice')
     .setDescription(`${user} has been warned.`)
     .addFields(
-      { name: 'Warning', value: `${warnings.length}/3`, inline: true },
+      { name: 'Warning', value: `${warnings.length}/${warningLimit}`, inline: true },
       { name: 'Reason', value: reason }
     )
     .setTimestamp();
@@ -66,9 +77,13 @@ async function issueWarning(guild, user, moderatorId, reason, client, channel) {
       name: 'Action',
       value: 'The automatic ban failed. Administrators have been notified.'
     });
+  } else if (!autoBanEnabled && warnings.length >= warningLimit) {
+    embed.addFields({
+      name: 'Action',
+      value: 'The warning limit was reached, but automatic banning is disabled.'
+    });
   }
 
-  // Public warning in the channel where the violation happened
   if (channel) {
     try {
       await channel.send({
@@ -81,7 +96,6 @@ async function issueWarning(guild, user, moderatorId, reason, client, channel) {
     }
   }
 
-  // Private warning in the player's DMs
   try {
     await user.send({ embeds: [embed] });
   } catch (error) {
