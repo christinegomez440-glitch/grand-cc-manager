@@ -740,6 +740,54 @@ client.on(Events.InteractionCreate, async interaction => {
       }
     }
 
+    if (interaction.commandName === 'settings') {
+      const serverId = interaction.options.getString('server_id', true);
+
+      if (!APPROVED_SERVER_IDS.includes(serverId)) {
+        return interaction.reply({
+          content: 'This server is not approved.',
+          ephemeral: true
+        });
+      }
+
+      const guild = await client.guilds.fetch(serverId);
+      const settings = getModerationSettings(serverId);
+      const aiChannels = getAiChannels(serverId);
+
+      const featureNames = {
+        massTagging: 'Mass Tagging',
+        linkFiltering: 'Link Filtering',
+        serverAdvertising: 'Server Advertising',
+        abusiveLanguage: 'Abusive Language',
+        autoWarnings: 'Automatic Warnings',
+        autoBan: 'Automatic Ban'
+      };
+
+      const featureStatus = Object.entries(featureNames)
+        .map(([key, name]) =>
+          `${settings.features[key] ? '🟢' : '🔴'} ${name}`
+        )
+        .join('\n');
+
+      const aiChannelNames = aiChannels.length
+        ? aiChannels.map(id => {
+            const channel = guild.channels.cache.get(id);
+            return channel ? `#${channel.name}` : `Unknown channel (${id})`;
+          }).join('\n')
+        : 'Disabled — no AI channels selected';
+
+      const message =
+        `⚙️ **SERVER SETTINGS: ${guild.name}**\n\n` +
+        `**Moderation:** ${settings.active ? '🟢 ON' : '🔴 OFF'}\n\n` +
+        `**Moderation Features**\n${featureStatus}\n\n` +
+        `**AI Channels**\n${aiChannelNames}`;
+
+      return interaction.reply({
+        content: message,
+        ephemeral: true
+      });
+    }
+
     // ==========================================
     // /HELP
     // ==========================================
