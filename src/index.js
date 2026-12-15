@@ -619,7 +619,7 @@ client.on(Events.InteractionCreate, async interaction => {
     }
 
     // ==========================================
-    // /AICHANNELS
+    // /AICHANNELS — PAGINATION
     // ==========================================
 
     if (commandName === 'aichannels') {
@@ -660,79 +660,181 @@ client.on(Events.InteractionCreate, async interaction => {
         });
       }
 
+      const PAGE_SIZE = 25;
+      const totalPages = Math.ceil(textChannels.length / PAGE_SIZE);
+
       const currentChannels = getAiChannels(serverId);
 
-      const menu = new StringSelectMenuBuilder()
-        .setCustomId(`aichannels_select_${interaction.id}`)
-        .setPlaceholder('Select channels where AI can respond')
-        .setMinValues(1)
-        .setMaxValues(Math.min(textChannels.length, 25))
-        .addOptions(
-          textChannels.slice(0, 25).map(channel => ({
-            label: `#${channel.name}`.slice(0, 100),
-            value: channel.id,
-            default: currentChannels.includes(channel.id)
-          }))
-        );
+      // Preserve existing selections.
+      const selectedChannels = new Set(
+        currentChannels.filter(id =>
+          textChannels.some(channel => channel.id === id)
+        )
+      );
 
-      const disableButton = new ButtonBuilder()
-        .setCustomId(`aichannels_disable_${interaction.id}`)
-        .setLabel('Disable AI in this server')
-        .setStyle(ButtonStyle.Danger);
+      let currentPage = 0;
+
+      const getPageChannels = () => {
+        const start = currentPage * PAGE_SIZE;
+        return textChannels.slice(start, start + PAGE_SIZE);
+      };
+
+      const buildContent = () => {
+        return (
+          `**AI Channel Settings — ${guild.name}**\n\n` +
+          `Currently selected: **${selectedChannels.size} channel(s)**\n` +
+          `Page: **${currentPage + 1}/${totalPages}**\n\n` +
+          'Select the channels where the AI assistant is allowed to respond.\n' +
+          'Your selections will be preserved when changing pages.'
+        );
+      };
+
+      const buildComponents = () => {
+        const pageChannels = getPageChannels();
+
+        const menu = new StringSelectMenuBuilder()
+          .setCustomId(`aichannels_select_${interaction.id}`)
+          .setPlaceholder('Select channels where AI can respond')
+          .setMinValues(0)
+          .setMaxValues(pageChannels.length)
+          .addOptions(
+            pageChannels.map(channel => ({
+              label: `#${channel.name}`.slice(0, 100),
+              value: channel.id,
+              default: selectedChannels.has(channel.id)
+            }))
+          );
+
+        const previousButton = new ButtonBuilder()
+          .setCustomId(`aichannels_prev_${interaction.id}`)
+          .setLabel('Previous Page')
+          .setStyle(ButtonStyle.Secondary)
+          .setDisabled(currentPage === 0);
+
+        const nextButton = new ButtonBuilder()
+          .setCustomId(`aichannels_next_${interaction.id}`)
+          .setLabel('Next Page')
+          .setStyle(ButtonStyle.Secondary)
+          .setDisabled(currentPage >= totalPages - 1);
+
+        const saveButton = new ButtonBuilder()
+          .setCustomId(`aichannels_save_${interaction.id}`)
+          .setLabel('Save Selection')
+          .setStyle(ButtonStyle.Success);
+
+        const disableButton = new ButtonBuilder()
+          .setCustomId(`aichannels_disable_${interaction.id}`)
+          .setLabel('Disable AI')
+          .setStyle(ButtonStyle.Danger);
+
+        return [
+          new ActionRowBuilder().addComponents(menu),
+          new ActionRowBuilder().addComponents(
+            previousButton,
+            nextButton,
+            saveButton,
+            disableButton
+          )
+        ];
+      };
 
       const response = await interaction.reply({
-        content:
-          `**AI Channel Settings — ${guild.name}**\n\n` +
-          `Currently selected: **${currentChannels.length} channel(s)**\n\n` +
-          'Select the channels where the AI assistant is allowed to respond.\n' +
-          'You can select multiple channels. Only the first 25 text channels are shown.',
-        components: [
-          new ActionRowBuilder().addComponents(menu),
-          new ActionRowBuilder().addComponents(disableButton)
-        ],
+        content: buildContent(),
+        components: buildComponents(),
         ephemeral: interaction.inGuild(),
         fetchReply: true
       });
 
       try {
-        const selected = await response.awaitMessageComponent({
-          filter: i =>
-            i.user.id === interaction.user.id &&
-            (
-              i.customId === `aichannels_select_${interaction.id}` ||
-              i.customId === `aichannels_disable_${interaction.id}`
-            ),
-          time: 120000
-        });
-
-        if (selected.customId === `aichannels_disable_${interaction.id}`) {
-          setAiChannels(serverId, []);
-
-          return selected.update({
-            content: `⏸️ AI assistant is now **disabled** in **${guild.name}**.`,
-            components: []
+        while (true) {
+          const selected = await response.awaitMessageComponent({
+            filter: i =>
+              i.user.id === interaction.user.id &&
+              i.customId.startsWith(`aichannels_` + (
+                i.customId.split('_')[1] === 'select' ? 'select_' :
+                i.customId.split('_')[1] + '_'
+              )) &&
+              i.customId.endsWith(interaction.id),
+            time: 120000
           });
+
+          if (selected.customId === `aichannels_select_${interaction.id}`) {
+            const pageChannelIds = getPageChannels().map(channel => channel.id);
+
+            // Update only the channels on the current page.
+            for (const id of pageChannelIds) {
+              selectedChannels.delete(id);
+            }
+
+            for (const id of selected.values) {
+              selectedChannels.add(id);
+            }
+
+            await selected.update({
+              content: buildContent(),
+              components: buildComponents()
+            });
+
+            continue;
+          }
+
+          if (selected.customId === `aichannels_prev_${interaction.id}`) {
+            currentPage = Math.max(0, currentPage - 1);
+
+            await selected.update({
+              content: buildContent(),
+              components: buildComponents()
+            });
+
+            continue;
+          }
+
+          if (selected.customId === `aichannels_next_${interaction.id}`) {
+            currentPage = Math.min(totalPages - 1, currentPage + 1);
+
+            await selected.update({
+              content: buildContent(),
+              components: buildComponents()
+            });
+
+            continue;
+          }
+
+          if (selected.customId === `aichannels_save_${interaction.id}`) {
+            const savedChannels = textChannels
+              .filter(channel => selectedChannels.has(channel.id))
+              .map(channel => channel.id);
+
+            setAiChannels(serverId, savedChannels);
+
+            const channelNames = textChannels
+              .filter(channel => selectedChannels.has(channel.id))
+              .map(channel => `• #${channel.name}`)
+              .join('\n');
+
+            return selected.update({
+              content:
+                `✅ AI assistant channels updated for **${guild.name}**.\n\n` +
+                `**Selected channels: ${savedChannels.length}**\n` +
+                (channelNames || 'No channels selected.') +
+                '\n\nAI will only respond in these selected channels.',
+              components: []
+            });
+          }
+
+          if (selected.customId === `aichannels_disable_${interaction.id}`) {
+            setAiChannels(serverId, []);
+
+            return selected.update({
+              content: `⏸️ AI assistant is now **disabled** in **${guild.name}**.`,
+              components: []
+            });
+          }
         }
-
-        const selectedChannelIds = selected.values.filter(channelId =>
-          textChannels.some(channel => channel.id === channelId)
-        );
-
-        setAiChannels(serverId, selectedChannelIds);
-
-        return selected.update({
-          content:
-            `✅ AI assistant channels updated for **${guild.name}**.\n\n` +
-            selectedChannelIds.map(channelId => {
-              const channel = guild.channels.cache.get(channelId);
-              return channel ? `• #${channel.name}` : null;
-            }).filter(Boolean).join('\n') +
-            '\n\nAI will only respond in these selected channels.',
-          components: []
-        });
-
       } catch (error) {
-        console.error('AI channel selection error:', error);
+        if (error.code !== 'InteractionCollectorError') {
+          console.error('AI channel selection error:', error);
+        }
 
         return interaction.editReply({
           content: 'Selection expired. Please run `/aichannels` again.',
@@ -740,6 +842,7 @@ client.on(Events.InteractionCreate, async interaction => {
         }).catch(() => {});
       }
     }
+
 
     if (interaction.commandName === 'settings') {
       const serverId = interaction.options.getString('server_id', true);
