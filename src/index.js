@@ -1,4 +1,5 @@
 const { handleAiMessage } = require('./services/aiChat');
+const { startBridge } = require('./services/bridgeServer');
 const {
   Client,
   GatewayIntentBits,
@@ -53,6 +54,12 @@ client.once(Events.ClientReady, readyClient => {
   console.log(
     `Management command allowlist contains ${config.ownerIds.length} user(s).`
   );
+
+  try {
+    startBridge(client);
+  } catch (error) {
+    console.error('[BRIDGE] Failed to start:', error);
+  }
 });
 
 client.on(Events.MessageCreate, message => {
