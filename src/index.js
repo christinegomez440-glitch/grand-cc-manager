@@ -429,27 +429,65 @@ client.on(Events.InteractionCreate, async interaction => {
   try {
     const { commandName } = interaction;
 
+    
     // ==========================================
     // AUTOMATIC MODERATION SWITCH
     // ==========================================
 
     if (commandName === 'activate') {
-      setModerationActive(true);
+      const serverId = interaction.options.getString('server_id', true);
+
+      if (!APPROVED_SERVER_IDS.includes(serverId)) {
+        return interaction.reply({
+          content: 'That server is not on the approved server list.',
+          ephemeral: true
+        });
+      }
+
+      const guild = await client.guilds.fetch(serverId).catch(() => null);
+
+      if (!guild) {
+        return interaction.reply({
+          content: 'The bot is not connected to that server.',
+          ephemeral: true
+        });
+      }
+
+      setModerationActive(serverId, true);
 
       return interaction.reply({
-        content: '✅ Automatic moderation has been activated.',
-        ephemeral: interaction.inGuild()
+        content: `✅ Automatic moderation is now **ON** for **${guild.name}**.`,
+        ephemeral: true
       });
     }
 
     if (commandName === 'deactivate') {
-      setModerationActive(false);
+      const serverId = interaction.options.getString('server_id', true);
+
+      if (!APPROVED_SERVER_IDS.includes(serverId)) {
+        return interaction.reply({
+          content: 'That server is not on the approved server list.',
+          ephemeral: true
+        });
+      }
+
+      const guild = await client.guilds.fetch(serverId).catch(() => null);
+
+      if (!guild) {
+        return interaction.reply({
+          content: 'The bot is not connected to that server.',
+          ephemeral: true
+        });
+      }
+
+      setModerationActive(serverId, false);
 
       return interaction.reply({
-        content: '⏸️ Automatic moderation has been deactivated.',
-        ephemeral: interaction.inGuild()
+        content: `⏸️ Automatic moderation is now **OFF** for **${guild.name}**.`,
+        ephemeral: true
       });
     }
+
 
     // ==========================================
     // /HELP
