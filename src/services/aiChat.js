@@ -1,6 +1,76 @@
+
+const fs = require('node:fs');
+const path = require('node:path');
 const { askGemini } = require('./ai');
 
 const conversations = new Map();
+
+const dataDirectory = path.join(process.cwd(), 'data');
+const channelsPath = path.join(dataDirectory, 'ai-channels.json');
+
+function readAiChannels() {
+  try {
+    const data = JSON.parse(fs.readFileSync(channelsPath, 'utf8'));
+
+    return data && typeof data === 'object' && !Array.isArray(data)
+      ? data
+      : {};
+  } catch (error) {
+    if (error.code !== 'ENOENT') {
+      console.error('[AI CHAT] Could not read AI channel settings:', error.message);
+    }
+
+    return {};
+  }
+}
+
+function setAiChannels(guildId, channelIds) {
+  if (!guildId || typeof guildId !== 'string') {
+    throw new TypeError('A valid server ID is required.');
+  }
+
+  if (!Array.isArray(channelIds)) {
+    throw new TypeError('Channel IDs must be an array.');
+  }
+
+  const cleanIds = [
+    ...new Set(
+      channelIds.filter(
+        id => typeof id === 'string' && id.trim()
+      )
+    )
+  ];
+
+  const data = readAiChannels();
+
+  data[guildId] = cleanIds;
+
+  fs.mkdirSync(dataDirectory, { recursive: true });
+
+  fs.writeFileSync(
+    channelsPath,
+    JSON.stringify(data, null, 2),
+    'utf8'
+  );
+
+  console.log(
+    `[AI CHAT] Updated allowed channels for server ${guildId}: ${cleanIds.length} channel(s).`
+  );
+
+  return cleanIds;
+}
+
+function getAiChannels(guildId) {
+  if (!guildId) return [];
+
+  const data = readAiChannels();
+
+  return Array.isArray(data[guildId]) ? data[guildId] : [];
+}
+
+function isAiChannelAllowed(guildId, channelId) {
+  return getAiChannels(guildId).includes(channelId);
+}
 
 function splitMessage(text, maxLength = 1900) {
   const chunks = [];
@@ -26,6 +96,11 @@ function splitMessage(text, maxLength = 1900) {
 async function handleAiMessage(message) {
   if (!message.guild || message.author.bot) return;
 
+  // AI is disabled unless this channel has been explicitly selected.
+  if (!isAiChannelAllowed(message.guild.id, message.channel.id)) {
+    return;
+  }
+
   const botId = message.client.user.id;
   const mentioned = message.mentions.has(message.client.user);
 
@@ -50,7 +125,7 @@ async function handleAiMessage(message) {
     .trim();
 
   if (!question) {
-    return message.reply('Hello! 💜 What would you like to know?');
+    return message.reply('Hello! What would you like to know?');
   }
 
   const conversationKey =
@@ -88,7 +163,7 @@ async function handleAiMessage(message) {
     conversations.set(conversationKey, history.slice(-10));
 
   } catch (error) {
-    console.error('AI chat error:', error);
+    console.error('[AI CHAT] Error:', error);
 
     await message.reply(
       'Sorry, I am having trouble answering right now. Please try again later.'
@@ -96,4 +171,9 @@ async function handleAiMessage(message) {
   }
 }
 
-module.exports = { handleAiMessage };
+module.exports = {
+  handleAiMessage,
+  setAiChannels,
+  getAiChannels,
+  isAiChannelAllowed
+};
