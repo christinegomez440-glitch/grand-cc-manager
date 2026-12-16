@@ -36,10 +36,6 @@ Applications are reviewed according to the announced requirements.
 
 ### Faction-Specific Information
 
-A separate curator answer in the source mentions the following requirements for State organisation Senior Staff:
-
-- Level 7 or above.
-- 10+ obedience.
 
 This differs from the general requirements above. Do not combine these figures or present either as universal. Players should check the current faction announcement.
 
