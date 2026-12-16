@@ -157,7 +157,7 @@ There is no fixed schedule for publishing the administrator list.
 
 The source says announcements are made in:
 
-Candidate Room 03 → Admitted List.
+Candidate Room  → Admitted List.
 
 ### Administrator Candidate Room
 
