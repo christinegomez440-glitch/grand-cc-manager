@@ -98,10 +98,10 @@ For questions about a specific faction, players may also contact its Senior Staf
 The information file gives these locations:
 
 **State Blacklist:**
-Organisation 03 Discord → For All Citizens → Blacklist → State BL Sheet.
+Organisation server in Discord → For All Citizens → Blacklist → State BL Sheet.
 
 **Crime Blacklist:**
-Organisation 03 Discord → For All Citizens → Blacklist → Crime BL Sheet.
+Organisation server in Discord → For All Citizens → Blacklist → Crime BL Sheet.
 
 ### Blacklist Duration
 
