@@ -26,9 +26,20 @@ async function issueWarning(
     `[WARNING SYSTEM] ${user.tag}: ${warnings.length}/${warningLimit} warnings`
   );
 
+  // Log every successfully issued warning.
+  await log(
+    client,
+    `WARNING ISSUED\n` +
+    `Player: ${user.tag} (${user.id})\n` +
+    `Moderator: ${moderatorId === 'AUTO_MODERATION' ? 'Grand CC Manager (Auto Moderation)' : moderatorId}\n` +
+    `Warning count: ${warnings.length}/${warningLimit}\n` +
+    `Reason: ${reason}`
+  );
+
   let banned = false;
   let banError = null;
 
+  // Automatically ban after reaching the warning limit.
   if (autoBanEnabled && warnings.length >= warningLimit) {
     console.log(`[WARNING SYSTEM] Attempting permanent ban for ${user.tag}`);
 
@@ -43,17 +54,17 @@ async function issueWarning(
 
       await log(
         client,
-        `AUTOMATIC BAN: ${user.tag} (${user.id}) reached ${warnings.length} warnings.`
+        `AUTOMATIC BAN SUCCESSFUL\n` +
+        `Player: ${user.tag} (${user.id})\n` +
+        `Action: Permanent ban\n` +
+        `Reason: Reached ${warningLimit} warnings.\n` +
+        `Latest violation: ${reason}`
       );
+
     } catch (error) {
       banError = error.message;
 
       console.error(`[WARNING SYSTEM] BAN FAILED: ${user.tag}`, error);
-
-      await log(
-        client,
-        `BAN FAILED: ${user.tag} (${user.id}). Error: ${error.message}`
-      );
     }
   }
 
@@ -62,8 +73,15 @@ async function issueWarning(
     .setTitle('⚠️ Warning Notice')
     .setDescription(`${user} has been warned.`)
     .addFields(
-      { name: 'Warning', value: `${warnings.length}/${warningLimit}`, inline: true },
-      { name: 'Reason', value: reason }
+      {
+        name: 'Warning',
+        value: `${warnings.length}/${warningLimit}`,
+        inline: true
+      },
+      {
+        name: 'Reason',
+        value: String(reason).slice(0, 1024)
+      }
     )
     .setTimestamp();
 
@@ -84,6 +102,7 @@ async function issueWarning(
     });
   }
 
+  // Public warning notice.
   if (channel) {
     try {
       await channel.send({
@@ -96,6 +115,7 @@ async function issueWarning(
     }
   }
 
+  // Private warning notice.
   try {
     await user.send({ embeds: [embed] });
   } catch (error) {
@@ -106,4 +126,3 @@ async function issueWarning(
 }
 
 module.exports = { issueWarning };
-
