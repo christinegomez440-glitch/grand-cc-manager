@@ -1,10 +1,15 @@
 
-const { EmbedBuilder, ChannelType } = require('discord.js');
+const {
+  EmbedBuilder,
+  ChannelType,
+  PermissionFlagsBits
+} = require('discord.js');
+
 const { ownerIds } = require('../config');
 
 const notifiedServers = new Set();
 
-async function notifyOwners(client, guildName, guildId) {
+async function notifyOwners(client, guildName, guildId, problem) {
   if (notifiedServers.has(guildId)) return;
 
   notifiedServers.add(guildId);
@@ -14,10 +19,11 @@ async function notifyOwners(client, guildName, guildId) {
       const owner = await client.users.fetch(ownerId);
 
       await owner.send(
-        `⚠️ **Moderation Evidence Channel Missing**\n\n` +
+        `⚠️ **Moderation Evidence Logging Problem**\n\n` +
         `Server: ${guildName}\n` +
         `Server ID: ${guildId}\n\n` +
-        `Please create #moderation-evidence inside the Security Moderations category.`
+        `Problem: ${problem}\n\n` +
+        `Please check the #moderation-evidence channel inside the Security Moderations category and verify the bot's permissions.`
       );
     } catch (error) {
       console.error('[EVIDENCE] Could not notify owner:', error.message);
@@ -29,36 +35,95 @@ async function logEvidence(message, reason) {
   try {
     const guild = message.guild;
 
-    // Find the Security Moderations category.
-    const channels = await guild.channels.fetch();
-
-    const category = channels.find(channel =>
-      channel.type === ChannelType.GuildCategory &&
-      channel.name.toLowerCase() === 'security moderations'
-    );
-
-    // Find the evidence channel inside that category.
-    const evidenceChannel = channels.find(channel =>
-      channel.name === 'moderation-evidence' &&
-      channel.parentId === category?.id &&
-      channel.isTextBased()
-    );
-
-    if (!evidenceChannel) {
-      console.error(
-        `[EVIDENCE] Missing #moderation-evidence in ${guild.name}`
-      );
-
-      await notifyOwners(message.client, guild.name, guild.id);
+    if (!guild) {
+      console.error('[EVIDENCE] Message has no guild.');
       return false;
     }
 
+    // Fetch the server's channels.
+    const channels = await guild.channels.fetch();
+
+    // Find the Security Moderations category.
+    const category = channels.find(channel =>
+      channel &&
+      channel.type === ChannelType.GuildCategory &&
+      channel.name.trim().toLowerCase() === 'security moderations'
+    );
+
+    if (!category) {
+      const problem = 'Security Moderations category was not found.';
+
+      console.error(`[EVIDENCE] ${problem} Server: ${guild.name}`);
+
+      await notifyOwners(
+        message.client,
+        guild.name,
+        guild.id,
+        problem
+      );
+
+      return false;
+    }
+
+    // Find the evidence channel inside that category.
+    const evidenceChannel = channels.find(channel =>
+      channel &&
+      channel.type === ChannelType.GuildText &&
+      channel.name.trim().toLowerCase() === 'moderation-evidence' &&
+      channel.parentId === category.id
+    );
+
+    if (!evidenceChannel) {
+      const problem =
+        '#moderation-evidence was not found inside Security Moderations.';
+
+      console.error(`[EVIDENCE] ${problem} Server: ${guild.name}`);
+
+      await notifyOwners(
+        message.client,
+        guild.name,
+        guild.id,
+        problem
+      );
+
+      return false;
+    }
+
+    // Check the bot's permissions in the evidence channel.
+    const botMember = await guild.members.fetchMe();
+
+    const permissions = evidenceChannel.permissionsFor(botMember);
+
+    const requiredPermissions = [
+      PermissionFlagsBits.ViewChannel,
+      PermissionFlagsBits.SendMessages,
+      PermissionFlagsBits.EmbedLinks
+    ];
+
+    if (!permissions || !permissions.has(requiredPermissions)) {
+      const problem =
+        'The bot is missing View Channel, Send Messages, or Embed Links permission.';
+
+      console.error(`[EVIDENCE] ${problem} Server: ${guild.name}`);
+
+      await notifyOwners(
+        message.client,
+        guild.name,
+        guild.id,
+        problem
+      );
+
+      return false;
+    }
+
+    // Collect original message attachments.
     const attachmentList = [...message.attachments.values()]
       .map(file => `${file.name || 'Attachment'}: ${file.url}`)
       .join('\n');
 
     const content = message.content || 'No text content.';
 
+    // Create the evidence embed.
     const embed = new EmbedBuilder()
       .setTitle('🚨 Moderation Violation Evidence')
       .setColor(0xE74C3C)
@@ -69,7 +134,7 @@ async function logEvidence(message, reason) {
         },
         {
           name: 'Violation',
-          value: reason
+          value: String(reason || 'Unspecified violation').slice(0, 1024)
         },
         {
           name: 'Channel',
@@ -81,8 +146,7 @@ async function logEvidence(message, reason) {
         },
         {
           name: 'Attachments / Images',
-          value: (attachmentList || 'No attachments.')
-            .slice(0, 1024)
+          value: (attachmentList || 'No attachments.').slice(0, 1024)
         }
       )
       .setTimestamp(message.createdAt)
@@ -90,21 +154,32 @@ async function logEvidence(message, reason) {
         text: `Message ID: ${message.id}`
       });
 
+    // Submit evidence.
     await evidenceChannel.send({
       embeds: [embed],
       allowedMentions: { parse: [] }
     });
 
+    console.log(
+      `[EVIDENCE] Successfully submitted evidence in ${guild.name}.`
+    );
+
     return true;
 
   } catch (error) {
-    console.error('[EVIDENCE] Evidence logging failed:', error);
-
-    await notifyOwners(
-      message.client,
-      message.guild.name,
-      message.guild.id
+    console.error(
+      '[EVIDENCE] Evidence logging failed:',
+      error.stack || error
     );
+
+    if (message.guild) {
+      await notifyOwners(
+        message.client,
+        message.guild.name,
+        message.guild.id,
+        `Evidence submission failed: ${error.message}`
+      );
+    }
 
     return false;
   }
