@@ -23,6 +23,7 @@ const { getWarnings, clearWarnings } = require('./services/storage');
 const { issueWarning } = require('./services/warningManager');
 const { handleMessage } = require('./services/moderation');
 const { log } = require('./services/logging');
+const { logModerationAction } = require('./services/evidenceLogger');
 const {
   setModerationActive,
   isModerationActive,
