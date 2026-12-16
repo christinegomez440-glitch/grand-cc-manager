@@ -4,6 +4,9 @@ const path = require('node:path');
 const { askGemini } = require('./ai');
 
 const conversations = new Map();
+const playerCooldowns = new Map();
+
+const PLAYER_COOLDOWN_MS = 5000;
 
 const dataDirectory = path.join(process.cwd(), 'data');
 const channelsPath = path.join(dataDirectory, 'ai-channels.json');
@@ -93,48 +96,82 @@ function splitMessage(text, maxLength = 1900) {
   return chunks;
 }
 
+function getPlayerQuestion(content, botId) {
+  const cleanedContent = content
+    .replace(new RegExp(`<@!?${botId}>`, 'g'), '')
+    .trim();
+
+  const match = cleanedContent.match(
+    /^\s*Nick_Name\s*:\s*([^\r\n]+)\s*[\r\n]+\s*Question\s*:\s*([\s\S]*?)\s*$/i
+  );
+
+  if (!match) return null;
+
+  const nickname = match[1].trim();
+  const question = match[2].trim();
+
+  if (!nickname || nickname.length > 50 || !question) {
+    return null;
+  }
+
+  return { nickname, question };
+}
+
 async function handleAiMessage(message) {
   if (!message.guild || message.author.bot) return;
 
-  // AI is disabled unless this channel has been explicitly selected.
+  // AI is disabled unless this channel has been selected.
   if (!isAiChannelAllowed(message.guild.id, message.channel.id)) {
     return;
   }
 
   const botId = message.client.user.id;
-  const mentioned = message.mentions.has(message.client.user);
 
-  let isFollowUp = false;
-
-  if (message.reference?.messageId) {
-    try {
-      const repliedMessage = await message.channel.messages.fetch(
-        message.reference.messageId
-      );
-
-      isFollowUp = repliedMessage.author.id === botId;
-    } catch {
-      isFollowUp = false;
-    }
+  // The player must tag Grand CC Manager.
+  if (!message.mentions.has(message.client.user)) {
+    return;
   }
 
-  if (!mentioned && !isFollowUp) return;
+  const parsed = getPlayerQuestion(message.content, botId);
 
-  const question = message.content
-    .replace(new RegExp(`<@!?${botId}>`, 'g'), '')
-    .trim();
-
-  if (!question) {
-    return message.reply('Hello! What would you like to know?');
+  if (!parsed) {
+    return message.reply(
+      '⚠️ **Incorrect question format!**\n\n' +
+      'Please use this format:\n\n' +
+      '```text\n' +
+      'Nick_Name: Your_InGame_Name\n\n' +
+      'Question: Write your question here.\n' +
+      '```\n\n' +
+      'Remember to tag Grand CC Manager.'
+    );
   }
+
+  const { nickname, question } = parsed;
 
   const conversationKey =
     `${message.guild.id}:${message.channel.id}:${message.author.id}`;
+
+  // Prevent repeated requests from the same player.
+  const now = Date.now();
+  const lastRequest = playerCooldowns.get(conversationKey) || 0;
+
+  if (now - lastRequest < PLAYER_COOLDOWN_MS) {
+    const remaining = Math.ceil(
+      (PLAYER_COOLDOWN_MS - (now - lastRequest)) / 1000
+    );
+
+    return message.reply(
+      `⏳ Please wait ${remaining} second(s) before asking another question.`
+    );
+  }
+
+  playerCooldowns.set(conversationKey, now);
 
   const history = conversations.get(conversationKey) || [];
 
   const contextualQuestion = [
     ...history,
+    `Player nickname: ${nickname}`,
     `Player: ${question}`,
     'Grand CC Manager:'
   ].join('\n');
@@ -156,7 +193,7 @@ async function handleAiMessage(message) {
     }
 
     history.push(
-      `Player: ${question}`,
+      `Player (${nickname}): ${question}`,
       `Grand CC Manager: ${answer.slice(0, 1800)}`
     );
 
@@ -165,8 +202,17 @@ async function handleAiMessage(message) {
   } catch (error) {
     console.error('[AI CHAT] Error:', error);
 
+    // Do not penalise a player when the queue is full.
+    if (error.code === 'QUEUE_FULL') {
+      playerCooldowns.delete(conversationKey);
+
+      return message.reply(
+        '⏳ Our AI assistant is currently handling many questions. Please try again in a little while.'
+      );
+    }
+
     await message.reply(
-      'Sorry, I am having trouble answering right now. Please try again later.'
+      '⚠️ Grand CC Manager is temporarily unable to answer. Please try again shortly.'
     );
   }
 }
