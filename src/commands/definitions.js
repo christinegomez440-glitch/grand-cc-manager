@@ -115,16 +115,19 @@ const commands = [
       )
   ),
 
+  
   guildOnly(
     new SlashCommandBuilder()
       .setName('clearwarns')
       .setDescription('Clear all warnings for a member.')
+      .setDefaultMemberPermissions('Administrator')
       .addUserOption(o =>
         o.setName('member')
           .setDescription('Member whose warnings should be cleared')
           .setRequired(true)
       )
   ),
+
 
   ownerDM(
     new SlashCommandBuilder()
