@@ -9,10 +9,10 @@ const { ownerIds } = require('../config');
 
 const notifiedServers = new Set();
 
-async function notifyOwners(client, guildName, guildId, problem) {
-  if (notifiedServers.has(guildId)) return;
+async function notifyOwners(client, guild, problem) {
+  if (notifiedServers.has(guild.id)) return;
 
-  notifiedServers.add(guildId);
+  notifiedServers.add(guild.id);
 
   for (const ownerId of ownerIds) {
     try {
@@ -20,10 +20,10 @@ async function notifyOwners(client, guildName, guildId, problem) {
 
       await owner.send(
         `⚠️ **Moderation Evidence Logging Problem**\n\n` +
-        `Server: ${guildName}\n` +
-        `Server ID: ${guildId}\n\n` +
+        `Server: ${guild.name}\n` +
+        `Server ID: ${guild.id}\n\n` +
         `Problem: ${problem}\n\n` +
-        `Please check the #moderation-evidence channel inside the Security Moderations category and verify the bot's permissions.`
+        `Please check #moderation-evidence inside the Grand CC Bot | Support category and verify the bot's permissions.`
       );
     } catch (error) {
       console.error('[EVIDENCE] Could not notify owner:', error.message);
@@ -31,19 +31,22 @@ async function notifyOwners(client, guildName, guildId, problem) {
   }
 }
 
-async function logEvidence(message, reason) {
+async function logModerationAction({
+  guild,
+  action,
+  user,
+  moderator,
+  reason,
+  message = null
+}) {
   try {
-    const guild = message.guild;
-
     if (!guild) {
-      console.error('[EVIDENCE] Message has no guild.');
+      console.error('[EVIDENCE] No server provided.');
       return false;
     }
 
-    // Fetch the server's channels.
     const channels = await guild.channels.fetch();
 
-    // Find the Security Moderations category.
     const category = channels.find(channel =>
       channel &&
       channel.type === ChannelType.GuildCategory &&
@@ -51,21 +54,11 @@ async function logEvidence(message, reason) {
     );
 
     if (!category) {
-      const problem = 'Security Moderations category was not found.';
-
-      console.error(`[EVIDENCE] ${problem} Server: ${guild.name}`);
-
-      await notifyOwners(
-        message.client,
-        guild.name,
-        guild.id,
-        problem
-      );
-
+      await notifyOwners(clientFor(message), guild,
+        'Grand CC Bot | Support category was not found.');
       return false;
     }
 
-    // Find the evidence channel inside that category.
     const evidenceChannel = channels.find(channel =>
       channel &&
       channel.type === ChannelType.GuildText &&
@@ -74,24 +67,12 @@ async function logEvidence(message, reason) {
     );
 
     if (!evidenceChannel) {
-      const problem =
-        '#moderation-evidence was not found inside Security Moderations.';
-
-      console.error(`[EVIDENCE] ${problem} Server: ${guild.name}`);
-
-      await notifyOwners(
-        message.client,
-        guild.name,
-        guild.id,
-        problem
-      );
-
+      await notifyOwners(clientFor(message), guild,
+        '#moderation-evidence was not found inside Grand CC Bot | Support.');
       return false;
     }
 
-    // Check the bot's permissions in the evidence channel.
     const botMember = await guild.members.fetchMe();
-
     const permissions = evidenceChannel.permissionsFor(botMember);
 
     const requiredPermissions = [
@@ -101,82 +82,82 @@ async function logEvidence(message, reason) {
     ];
 
     if (!permissions || !permissions.has(requiredPermissions)) {
-      const problem =
-        'The bot is missing View Channel, Send Messages, or Embed Links permission.';
-
-      console.error(`[EVIDENCE] ${problem} Server: ${guild.name}`);
-
-      await notifyOwners(
-        message.client,
-        guild.name,
-        guild.id,
-        problem
-      );
-
+      await notifyOwners(clientFor(message), guild,
+        'The bot is missing View Channel, Send Messages, or Embed Links permission.');
       return false;
     }
 
-    // Collect original message attachments.
-    const attachmentList = [...message.attachments.values()]
-      .map(file => `${file.name || 'Attachment'}: ${file.url}`)
-      .join('\n');
+    const targetUser = user || message?.author;
+    const moderatorText = typeof moderator === 'string'
+      ? moderator
+      : moderator?.tag || moderator?.username || 'Grand CC Manager (Automatic)';
 
-    const content = message.content || 'No text content.';
+    const attachmentList = message
+      ? [...message.attachments.values()]
+          .map(file => `${file.name || 'Attachment'}: ${file.url}`)
+          .join('\n')
+      : '';
 
-    // Create the evidence embed.
     const embed = new EmbedBuilder()
-      .setTitle('🚨 Moderation Violation Evidence')
-      .setColor(0xE74C3C)
+      .setColor(0x2ECC71)
+      .setTitle(`🛡️ Moderation Action: ${String(action || 'UNKNOWN').toUpperCase()}`)
       .addFields(
         {
           name: 'Player',
-          value: `${message.author.tag}\nID: ${message.author.id}`
+          value: targetUser
+            ? `${targetUser.tag || targetUser.username || 'Unknown'}\nID: ${targetUser.id}`
+            : 'Unknown player'
         },
         {
-          name: 'Violation',
-          value: String(reason || 'Unspecified violation').slice(0, 1024)
+          name: 'Moderator',
+          value: moderatorText
         },
         {
-          name: 'Channel',
+          name: 'Reason',
+          value: String(reason || 'No reason provided').slice(0, 1024)
+        }
+      )
+      .setTimestamp();
+
+    if (message) {
+      embed.addFields(
+        {
+          name: 'Original Channel',
           value: `<#${message.channel.id}>`
         },
         {
           name: 'Original Message',
-          value: content.slice(0, 1024)
+          value: String(message.content || 'No text content.').slice(0, 1024)
         },
         {
           name: 'Attachments / Images',
           value: (attachmentList || 'No attachments.').slice(0, 1024)
         }
-      )
-      .setTimestamp(message.createdAt)
-      .setFooter({
+      );
+
+      embed.setFooter({
         text: `Message ID: ${message.id}`
       });
+    }
 
-    // Submit evidence.
     await evidenceChannel.send({
       embeds: [embed],
       allowedMentions: { parse: [] }
     });
 
     console.log(
-      `[EVIDENCE] Successfully submitted evidence in ${guild.name}.`
+      `[EVIDENCE] ${action} logged successfully in ${guild.name}.`
     );
 
     return true;
 
   } catch (error) {
-    console.error(
-      '[EVIDENCE] Evidence logging failed:',
-      error.stack || error
-    );
+    console.error('[EVIDENCE] Logging failed:', error.stack || error);
 
-    if (message.guild) {
+    if (guild) {
       await notifyOwners(
-        message.client,
-        message.guild.name,
-        message.guild.id,
+        clientFor(message),
+        guild,
         `Evidence submission failed: ${error.message}`
       );
     }
@@ -185,4 +166,24 @@ async function logEvidence(message, reason) {
   }
 }
 
-module.exports = { logEvidence };
+// Compatibility wrapper for existing automatic-message moderation.
+function logEvidence(message, reason) {
+  return logModerationAction({
+    guild: message?.guild,
+    action: 'Automatic Moderation',
+    user: message?.author,
+    moderator: 'Grand CC Manager (Automatic Moderation)',
+    reason,
+    message
+  });
+}
+
+// Gets the Discord client from the message when available.
+function clientFor(message) {
+  return message?.client;
+}
+
+module.exports = {
+  logEvidence,
+  logModerationAction
+};
