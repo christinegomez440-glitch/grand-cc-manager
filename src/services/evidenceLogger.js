@@ -47,7 +47,7 @@ async function logEvidence(message, reason) {
     const category = channels.find(channel =>
       channel &&
       channel.type === ChannelType.GuildCategory &&
-      channel.name.trim().toLowerCase() === 'security moderations'
+      channel.name.trim().toLowerCase() === 'grand cc bot | support'
     );
 
     if (!category) {
