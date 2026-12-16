@@ -1636,11 +1636,6 @@ client.on(Events.InteractionCreate, async interaction => {
 
       const total = result.warnings.length;
 
-      await log(
-        client,
-        `WARNING: ${user.tag} (${user.id}) by ${interaction.user.tag}. Reason: ${reason}. Total: ${total}`
-      );
-
       if (result.banned) {
         return interaction.reply({
           content: `${user.tag} received their third warning and has been permanently banned.`,
