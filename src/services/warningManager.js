@@ -26,14 +26,15 @@ async function issueWarning(
     `[WARNING SYSTEM] ${user.tag}: ${warnings.length}/${warningLimit} warnings`
   );
 
-  // Log every successfully issued warning.
+  // Log every issued warning in the affected server.
   await log(
     client,
     `WARNING ISSUED\n` +
     `Player: ${user.tag} (${user.id})\n` +
     `Moderator: ${moderatorId === 'AUTO_MODERATION' ? 'Grand CC Manager (Auto Moderation)' : moderatorId}\n` +
     `Warning count: ${warnings.length}/${warningLimit}\n` +
-    `Reason: ${reason}`
+    `Reason: ${reason}`,
+    guild
   );
 
   let banned = false;
@@ -58,13 +59,23 @@ async function issueWarning(
         `Player: ${user.tag} (${user.id})\n` +
         `Action: Permanent ban\n` +
         `Reason: Reached ${warningLimit} warnings.\n` +
-        `Latest violation: ${reason}`
+        `Latest violation: ${reason}`,
+        guild
       );
 
     } catch (error) {
       banError = error.message;
 
       console.error(`[WARNING SYSTEM] BAN FAILED: ${user.tag}`, error);
+
+      await log(
+        client,
+        `AUTOMATIC BAN FAILED\n` +
+        `Player: ${user.tag} (${user.id})\n` +
+        `Reason: ${reason}\n` +
+        `Error: ${error.message}`,
+        guild
+      );
     }
   }
 
