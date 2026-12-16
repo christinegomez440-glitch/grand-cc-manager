@@ -1534,6 +1534,7 @@ client.on(Events.InteractionCreate, async interaction => {
       return;
     }
 
+    
     // ==========================================
     // MODERATION: KICK / BAN / MUTE
     // ==========================================
@@ -1563,27 +1564,45 @@ client.on(Events.InteractionCreate, async interaction => {
         });
       }
 
-      if (!member.moderatable && commandName === 'mute') {
+      if (!member.moderatable) {
         return interaction.reply({
           content: 'I cannot moderate this member. Check my role position and permissions.',
           ephemeral: true
         });
       }
 
+      let extra = '';
+      let actionName = '';
+
       if (commandName === 'kick') {
         await member.kick(reason);
+        actionName = 'Manual Kick';
       }
 
       if (commandName === 'ban') {
         await interaction.guild.members.ban(user.id, { reason });
+        actionName = 'Manual Ban';
       }
 
       if (commandName === 'mute') {
         const minutes = interaction.options.getInteger('minutes', true);
 
         await member.timeout(minutes * 60 * 1000, reason);
+
+        actionName = 'Mute';
+        extra = `Duration: ${minutes} minute(s)`;
       }
 
+      // Log successful action in the green evidence channel.
+      await logModerationAction(client, interaction.guild, {
+        action: actionName,
+        player: `${user.tag} (${user.id})`,
+        moderator: `${interaction.user.tag} (${interaction.user.id})`,
+        reason,
+        extra
+      });
+
+      // Preserve existing general logging.
       await log(
         client,
         `${commandName.toUpperCase()}: ${user.tag} (${user.id}) by ${interaction.user.tag}. Reason: ${reason}`
