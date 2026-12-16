@@ -2,6 +2,7 @@
 const { EmbedBuilder } = require('discord.js');
 const { addWarning } = require('./storage');
 const { log } = require('./logging');
+const { logModerationAction } = require('./evidenceLogger');
 
 async function issueWarning(
   guild,
@@ -26,15 +27,28 @@ async function issueWarning(
     `[WARNING SYSTEM] ${user.tag}: ${warnings.length}/${warningLimit} warnings`
   );
 
-  // Log every issued warning in the affected server.
+  const moderator =
+    moderatorId === 'AUTO_MODERATION'
+      ? 'Grand CC Manager (Auto Moderation)'
+      : moderatorId;
+
+  // Log the warning in the green evidence channel.
+  await logModerationAction(client, guild, {
+    action: 'Warning',
+    player: `${user.tag} (${user.id})`,
+    moderator,
+    reason,
+    extra: `Warning count: ${warnings.length}/${warningLimit}`
+  });
+
+  // Keep the existing general log.
   await log(
     client,
     `WARNING ISSUED\n` +
     `Player: ${user.tag} (${user.id})\n` +
-    `Moderator: ${moderatorId === 'AUTO_MODERATION' ? 'Grand CC Manager (Auto Moderation)' : moderatorId}\n` +
+    `Moderator: ${moderator}\n` +
     `Warning count: ${warnings.length}/${warningLimit}\n` +
-    `Reason: ${reason}`,
-    guild
+    `Reason: ${reason}`
   );
 
   let banned = false;
@@ -53,14 +67,22 @@ async function issueWarning(
 
       console.log(`[WARNING SYSTEM] BAN SUCCESS: ${user.tag}`);
 
+      // Log successful automatic ban in the green evidence channel.
+      await logModerationAction(client, guild, {
+        action: 'Automatic Ban',
+        player: `${user.tag} (${user.id})`,
+        moderator: 'Grand CC Manager (Automatic Warning System)',
+        reason: `Reached ${warningLimit} warnings.`,
+        extra: `Latest violation: ${reason}`
+      });
+
       await log(
         client,
         `AUTOMATIC BAN SUCCESSFUL\n` +
         `Player: ${user.tag} (${user.id})\n` +
         `Action: Permanent ban\n` +
         `Reason: Reached ${warningLimit} warnings.\n` +
-        `Latest violation: ${reason}`,
-        guild
+        `Latest violation: ${reason}`
       );
 
     } catch (error) {
@@ -72,9 +94,7 @@ async function issueWarning(
         client,
         `AUTOMATIC BAN FAILED\n` +
         `Player: ${user.tag} (${user.id})\n` +
-        `Reason: ${reason}\n` +
-        `Error: ${error.message}`,
-        guild
+        `Error: ${error.message}`
       );
     }
   }
