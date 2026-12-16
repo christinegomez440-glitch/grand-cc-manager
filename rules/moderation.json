@@ -15,17 +15,22 @@
     "warn": true,
     "allow_links": true,
     "allowed_domains": [
-      "discord.com",
-      "discord.gg",
-      "tenor.com",
-      "media.tenor.com",
-      "giphy.com",
-      "media.giphy.com",
-      "klipy.com",
-      "youtube.com",
-      "youtu.be",
-      "grnd.gg"
-    ],
+  "discord.com",
+  "discord.gg",
+  "tenor.com",
+  "media.tenor.com",
+  "giphy.com",
+  "media.giphy.com",
+  "klipy.com",
+  "youtube.com",
+  "youtu.be",
+  "grnd.gg",
+  "drive.google.com",
+  "docs.google.com",
+  "photos.google.com",
+  "photos.app.goo.gl"
+],
+
     "warn_message": "Links are not allowed in this server. Please follow the server rules."
   },
   "server_advertising": {
