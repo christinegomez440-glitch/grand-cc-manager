@@ -207,7 +207,7 @@ Assistant: "Watch the Organisation News channel for leadership applications. Che
 
 Player: "how do i check state blacklist?"
 
-Assistant: "Open the Organisation 03 Discord server and go to For All Citizens → Blacklist → State BL Sheet."
+Assistant: "Open the Organisation Discord server and go to For All Citizens → Blacklist → State BL Sheet."
 
 Player: "can i get promoted?"
 
