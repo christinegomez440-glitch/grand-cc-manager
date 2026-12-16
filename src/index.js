@@ -430,12 +430,15 @@ client.on(Events.InteractionCreate, async interaction => {
 
   if (!interaction.isChatInputCommand()) return;
 
-  if (!config.ownerIds.includes(interaction.user.id)) {
-    return interaction.reply({
-      content: 'You are not authorised to use this bot command.',
-      ephemeral: interaction.inGuild()
-    }).catch(() => {});
-  }
+  if (
+  interaction.commandName !== 'clearwarns' &&
+  !config.ownerIds.includes(interaction.user.id)
+) {
+  return interaction.reply({
+    content: 'You are not authorised to use this bot command.',
+    ephemeral: interaction.inGuild()
+  }).catch(() => {});
+}
 
   try {
     const { commandName } = interaction;
@@ -1713,6 +1716,14 @@ client.on(Events.InteractionCreate, async interaction => {
           content: 'This command can only be used inside a server.'
         });
       }
+
+      // Allow only server Administrators.
+  if (!interaction.memberPermissions?.has('Administrator')) {
+    return interaction.reply({
+      content: 'You need Administrator permission to use this command.',
+      ephemeral: true
+    });
+  }
 
       const user = interaction.options.getUser('member', true);
 
