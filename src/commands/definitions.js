@@ -120,7 +120,7 @@ const commands = [
     new SlashCommandBuilder()
       .setName('clearwarns')
       .setDescription('Clear all warnings for a member.')
-      .setDefaultMemberPermissions('Administrator')
+      .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
       .addUserOption(o =>
         o.setName('member')
           .setDescription('Member whose warnings should be cleared')
