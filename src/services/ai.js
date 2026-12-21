@@ -1,4 +1,4 @@
-
+```js
 const { GoogleGenAI } = require('@google/genai');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -11,7 +11,8 @@ const knowledgeFiles = [
   'game-info.md',
   'game-rules.md',
   'organisations.md',
-  'technical-support.md'
+  'technical-support.md',
+  'project-rules.md'
 ];
 
 // Global Gemini request queue.
@@ -72,10 +73,13 @@ HOW TO UNDERSTAND QUESTIONS:
 - Keep answers clear, friendly and reasonably concise.
 
 KNOWLEDGE RULES:
-- Use all four supplied knowledge files.
+- Use all five supplied knowledge files.
+- The project-rules.md file contains additional Grand Mobile
+  project rules and procedures. Use it when relevant.
 - Select the information relevant to the player's question.
 - Do not copy unrelated information into the answer.
 - Game rules and documented requirements must retain their meaning.
+- Preserve rule numbers, punishments, limits and exceptions accurately.
 - Organisation requirements may differ between factions.
 - Individual curator answers must not be presented as universal rules.
 - If sources conflict, explain the conflict instead of choosing
@@ -194,3 +198,4 @@ function askGemini(question) {
 }
 
 module.exports = { askGemini };
+```
