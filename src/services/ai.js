@@ -198,4 +198,3 @@ function askGemini(question) {
 }
 
 module.exports = { askGemini };
-```
