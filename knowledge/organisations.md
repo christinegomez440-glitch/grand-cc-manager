@@ -85,7 +85,7 @@ These are documented answers from a particular Q&A. Do not assume they apply to 
 
 ## 5. Organisation Rules and Regulations
 
-The source directs players to the Organisation 03 Discord server for organisation regulations.
+The source directs players to the Organisation Discord server for organisation regulations.
 
 For questions about a specific faction, players may also contact its Senior Staff.
 
@@ -157,7 +157,7 @@ Candidate Room  → Admitted List.
 
 ### Administrator Candidate Room
 
-Players can obtain access to the Administrator Candidate Room 03 invite link by contacting curators or other players within Organisation 03.
+Players can obtain access to the Administrator Candidate Room invite link by contacting curators or other players within Organisation.
 
 Do not invent an invitation link.
 
