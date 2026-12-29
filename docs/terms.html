@@ -1,58 +1,155 @@
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Terms of Service for Grand CC Manager, a Discord server management and moderation bot.">
-  <title>Terms of Service | Grand CC Manager</title>
-  <style>
-    :root{color-scheme:dark;--bg:#10131b;--panel:#191e2b;--text:#edf0f7;--muted:#aeb7c9;--accent:#a78bfa;--line:#30384a}
-    *{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 15% 0%,#252044 0,transparent 35%),var(--bg);color:var(--text);font:16px/1.7 system-ui,-apple-system,Segoe UI,sans-serif}
-    main{max-width:850px;margin:56px auto;padding:0 22px 64px}.brand{color:var(--accent);font-weight:700;letter-spacing:.08em;text-transform:uppercase;font-size:.78rem}
-    h1{font-size:clamp(2rem,5vw,3.1rem);line-height:1.15;margin:.5rem 0}h2{font-size:1.25rem;margin:2rem 0 .45rem}
-    p,li{color:var(--muted)}a{color:#c4b5fd}.meta{color:var(--muted);font-size:.92rem;margin:0 0 2rem}
-    .intro{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px 22px;margin:24px 0}
-    footer{border-top:1px solid var(--line);margin-top:40px;padding-top:20px;color:var(--muted);font-size:.9rem}
-  </style>
-</head>
-<body>
-<main>
-  <div class="brand">Grand CC Manager</div>
-  <h1>Terms of Service</h1>
-  <p class="meta">Effective date: 29 December 2026</p>
+# Grand CC Manager
+# Privacy Policy
 
-  <div class="intro">
-    These Terms govern the use of Grand CC Manager, a Discord bot intended to help Discord server teams with moderation and server-management tasks. By adding or using the bot, you agree to these Terms.
-  </div>
+**Effective date: 29 December 2026**
 
-  <h2>1. What the bot does</h2>
-  <p>Grand CC Manager may provide server moderation, configured-word detection, warnings, bans after a server's configured warning threshold, game-related assistance based on information supplied to the bot, and announcement or broadcasting features. Available features may change over time.</p>
+This Privacy Policy explains how Grand CC Manager collects, processes, uses and handles information when operating as a Discord bot.
 
-  <h2>2. Server administrators are responsible for configuration</h2>
-  <p>Server owners and administrators are responsible for deciding whether to add the bot, configuring its moderation rules and word lists, setting appropriate permissions, choosing where moderation evidence is sent, and informing their members about their server's moderation practices. Administrators should check that the configured words and punishment settings are suitable for their community.</p>
+Grand CC Manager provides automated moderation, game-related AI assistance and administrative features.
 
-  <h2>3. Moderation and enforcement</h2>
-  <p>The bot may detect messages that match words or rules configured by server administrators. Depending on the server's configuration, it may issue warnings and take further action, including a ban after the configured warning limit. Automated detection can make mistakes or miss context. Server administrators remain responsible for reviewing moderation decisions and handling appeals or disputes.</p>
+## 1. Information the Bot Processes
 
-  <h2>4. Evidence and moderation records</h2>
-  <p>When the bot takes moderation action, it may submit relevant evidence of the detected message to a Discord channel or destination configured for moderation. Evidence is made available to the server's moderation team so that the action can be reviewed. The bot does not claim to control how long Discord or the receiving server retains that evidence. Server administrators are responsible for access to and deletion of evidence in their server.</p>
+Depending on the features enabled in a Discord server, Grand CC Manager may process:
 
-  <h2>5. Acceptable use</h2>
-  <p>You must not use the bot to violate Discord's Terms of Service or Community Guidelines, to harass or target people unlawfully, or to interfere with the bot or its infrastructure. You must not attempt to exploit, disrupt, reverse engineer, or abuse the bot's features.</p>
+- Discord message content for configured moderation checks.
+- User IDs and usernames needed to identify members.
+- Server and channel identifiers.
+- Configured moderation words and rules.
+- Information needed to issue warnings and moderation actions.
+- Questions submitted to the AI assistant.
+- Information required to operate bot commands and server-management features.
 
-  <h2>6. Availability and changes</h2>
-  <p>The bot is provided on an evolving basis. Features may be modified, suspended, or discontinued, and uninterrupted availability is not guaranteed. These Terms may be updated when the bot or its practices change. The effective date above will be updated when a new version is published.</p>
+The bot processes message content to identify potential violations of configured moderation rules.
 
-  <h2>7. Disclaimer and limitation</h2>
-  <p>To the extent permitted by applicable law, the bot is provided without guarantees that automated moderation will be accurate, complete, or suitable for every server. Server administrators should not rely on the bot as their only moderation safeguard. Nothing in these Terms excludes rights or liabilities that cannot legally be excluded.</p>
+## 2. Moderation Records and Data Storage
 
-  <h2>8. Contact</h2>
-  <p>Questions about these Terms can be sent to <a href="mailto:christinegomez440@gmail.com">christinegomez440@gmail.com</a>.</p>
+Grand CC Manager maintains application data in its configured data directory on its hosting environment.
 
-  <footer>
-    <strong>Grand CC Manager Developer</strong><br>
-    Contact: <a href="mailto:christinegomez440@gmail.com">christinegomez440@gmail.com</a>
-  </footer>
-</main>
-</body>
-</html>
+This data may include:
+
+- Server IDs and moderation settings.
+- Moderation feature configurations.
+- Warning records associated with Discord users.
+- Warning reasons.
+- Moderator identifiers.
+- Warning creation timestamps.
+
+These records are used to maintain moderation functionality, review warning history and manage server configurations.
+
+The bot's data files may be included in backups generated by authorised bot owners.
+
+## 3. Moderation Evidence
+
+When the bot detects a moderation violation and takes action, relevant evidence may be submitted to a Discord channel or destination configured by the server administrators.
+
+Depending on the incident, evidence may contain:
+
+- The detected message or relevant message content.
+- The username or user identifier.
+- The server or channel information.
+- Details about the detected violation and moderation action.
+
+Evidence submitted to Discord may remain available in the receiving server. Its visibility and retention may depend on Discord and the server's administrators.
+
+Server administrators are responsible for managing permissions and evidence in their moderation channels.
+
+## 4. AI Assistant and Google Gemini API
+
+Grand CC Manager uses the Google Gemini API to provide AI-powered Grand Mobile game assistance.
+
+The AI assistant operates under the following conditions:
+
+- Users must use a configured AI channel.
+- Users must explicitly mention Grand CC Manager.
+- Users must follow the required nickname and question format.
+- Questions are processed using Google Gemini API.
+- Responses are intended to be based on the limited game-related knowledge files maintained in the developer's GitHub repository.
+
+When a question cannot be answered or verified using the available reference materials, the assistant may inform the user that the information is unavailable or unverified.
+
+**Information shared with Google:**
+
+When a user interacts with the AI assistant, the relevant question and information required to generate a response may be transmitted to Google's Gemini API.
+
+Google processes this information under its applicable terms and privacy policies. Grand CC Manager does not control Google's independent data-handling practices.
+
+For further information, users should review Google's privacy documentation:
+
+https://policies.google.com/privacy
+
+## 5. Owner-Only Commands and Backups
+
+Administrative and management commands are restricted to authorised Grand CC Manager bot owners.
+
+The `/backup` command reads existing JSON data files from the bot's configured data directory, combines their contents into a JSON backup and sends the backup as an ephemeral Discord response to the authorised owner who runs the command.
+
+The command does not explicitly create an additional persistent backup file on the hosting environment.
+
+However, the original application data files remain stored in the bot's configured data directory. The downloaded backup may contain server configuration information and moderation records, including Discord identifiers and warning history.
+
+Authorised owners are responsible for handling downloaded backup files securely.
+
+## 6. How Information Is Used
+
+Information processed by Grand CC Manager may be used to:
+
+- Detect messages matching configured moderation rules.
+- Issue warnings and apply configured moderation actions.
+- Maintain moderation settings and warning history.
+- Submit relevant moderation evidence.
+- Respond to formatted Grand Mobile questions through the AI assistant.
+- Operate administrative commands.
+- Create requested data backups.
+- Maintain the reliability and security of the bot.
+
+## 7. Data Sharing
+
+Information may be shared with or processed by the following services when necessary for bot functionality:
+
+**Discord:** The bot processes Discord information and may submit moderation evidence or backup attachments through Discord.
+
+**Google Gemini API:** Relevant AI questions and information needed to generate responses may be sent to Google for processing.
+
+Grand CC Manager does not sell users' personal information.
+
+The developer does not control the independent privacy practices or retention policies of Discord or Google.
+
+## 8. Data Retention and Deletion
+
+Moderation settings and warning records may remain in the bot's configured data files while they are needed to operate moderation features and maintain warning history.
+
+Warning records may be cleared using the available moderation functionality or through authorised administrative management, where supported.
+
+Moderation evidence submitted to Discord may remain in the receiving server until removed by someone with the appropriate permissions.
+
+Downloaded backup files are controlled by the people who receive them.
+
+For questions or requests concerning information handled by Grand CC Manager, contact the developer using the email address below.
+
+## 9. Security
+
+Reasonable measures should be taken to restrict access to the bot's hosting environment, application data and administrative commands.
+
+Owner-only commands are intended to prevent ordinary server members from accessing administrative functionality.
+
+However, no online service or storage system can be guaranteed to be completely secure.
+
+## 10. Children's Privacy
+
+Grand CC Manager is not designed to knowingly collect personal information directly from children.
+
+Users and server administrators must comply with Discord's age requirements and applicable laws.
+
+## 11. Changes to This Privacy Policy
+
+This Privacy Policy may be updated when Grand CC Manager introduces new features or changes its data-handling practices.
+
+The effective date will be updated when a revised version is published.
+
+## 12. Contact
+
+For privacy-related questions or requests, contact:
+
+**Grand CC Manager Developer**
+
+Email: christinegomez440@gmail.com
