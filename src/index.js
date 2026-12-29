@@ -60,11 +60,31 @@ const client = new Client({
   ]
 });
 
-client.once(Events.ClientReady, readyClient => {
+
+client.once(Events.ClientReady, async readyClient => {
   console.log(`Logged in as ${readyClient.user.tag}`);
   console.log(
     `Management command allowlist contains ${config.ownerIds.length} user(s).`
   );
+
+  console.log('[CLEANUP] Checking approved servers...');
+
+  for (const guild of [...readyClient.guilds.cache.values()]) {
+    if (APPROVED_SERVER_IDS.includes(guild.id)) {
+      console.log(`[KEEP] ${guild.name}`);
+      continue;
+    }
+
+    try {
+      console.log(`[REMOVING] ${guild.name} (${guild.id})`);
+      await guild.leave();
+      console.log(`[REMOVED] ${guild.name}`);
+    } catch (error) {
+      console.error(`[CLEANUP FAILED] ${guild.name}:`, error);
+    }
+  }
+
+  console.log('[CLEANUP] Finished checking servers.');
 
   try {
     startBridge(client);
@@ -72,6 +92,7 @@ client.once(Events.ClientReady, readyClient => {
     console.error('[BRIDGE] Failed to start:', error);
   }
 });
+
 
 client.on(Events.MessageCreate, message => {
   handleMessage(message).catch(error =>
