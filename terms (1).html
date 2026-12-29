@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Terms of Service for Grand CC Manager, a Discord bot.">
+  <title>Terms of Service | Grand CC Manager</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 40px 18px; background: #10131b; color: #e8eaf0; font: 16px/1.7 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    main { max-width: 880px; margin: 0 auto; padding: 38px 42px; background: #191e2a; border: 1px solid #30394b; border-radius: 16px; }
+    h1 { margin: 0 0 8px; font-size: 2rem; line-height: 1.2; color: #fff; }
+    h2 { margin: 34px 0 12px; padding-bottom: 7px; border-bottom: 1px solid #354055; font-size: 1.3rem; color: #fff; }
+    p { margin: 12px 0; }
+    ul { padding-left: 24px; }
+    li { margin: 6px 0; }
+    a { color: #8ab4ff; overflow-wrap: anywhere; }
+    .date { color: #aeb8ca; margin: 0 0 26px; }
+    .brand { color: #aeb8ca; margin-bottom: 22px; }
+    @media (max-width: 600px) { body { padding: 16px 10px; } main { padding: 25px 20px; } }
+  </style>
+</head>
+<body>
+<main>
+  <p class="brand">Grand CC Manager</p>
+  <h1>Terms of Service</h1>
+  <p class="date"><strong>Effective date:</strong> 29 December 2026</p>
+
+  <p>These Terms of Service govern the use of Grand CC Manager, a Discord bot designed to provide moderation, game-related assistance and server-management functionality. By adding or using Grand CC Manager, you agree to these terms.</p>
+
+  <h2>1. What Grand CC Manager Does</h2>
+  <p>Grand CC Manager provides features that may include:</p>
+  <ul>
+    <li>Automatic moderation of messages using administrator-configured word lists and rules.</li>
+    <li>Detection of abusive language, mass tagging, unwanted links and server advertising.</li>
+    <li>Automatic warnings and moderation actions, including bans after the configured warning limit.</li>
+    <li>Manual moderation commands, including warnings, kicks, bans and timeouts.</li>
+    <li>Moderation evidence submissions to designated Discord channels.</li>
+    <li>AI-powered Grand Mobile game assistance using Google Gemini API.</li>
+    <li>Announcements and broadcasting across approved Discord servers.</li>
+    <li>Administrative settings and backup functionality.</li>
+  </ul>
+  <p>Available features may change over time.</p>
+
+  <h2>2. Automated Moderation</h2>
+  <p>Grand CC Manager processes messages to identify potential violations of server-configured moderation rules.</p>
+  <p>Depending on the server configuration, the bot may:</p>
+  <ul>
+    <li>Detect words included in its configured moderation list.</li>
+    <li>Detect certain unwanted activities, such as mass tagging and server advertising.</li>
+    <li>Issue warnings to members.</li>
+    <li>Apply further moderation actions, including a ban after three warnings, where configured.</li>
+  </ul>
+  <p>Automated moderation may make mistakes or misunderstand context. Server administrators remain responsible for reviewing moderation decisions and handling disputes.</p>
+
+  <h2>3. AI Game Assistant</h2>
+  <p>Grand CC Manager includes a restricted AI-powered Grand Mobile game assistant.</p>
+  <p>The assistant:</p>
+  <ul>
+    <li>Responds only in configured AI channels.</li>
+    <li>Requires users to mention Grand CC Manager.</li>
+    <li>Requires users to follow the specified nickname and question format.</li>
+    <li>Uses Google Gemini API to generate responses.</li>
+    <li>Relies on game-related knowledge files maintained in the developer's GitHub repository.</li>
+  </ul>
+  <p>The assistant is intended to answer questions using the supplied reference information.</p>
+  <p>When information is unavailable or cannot be verified from the reference materials, the assistant may explain that the information is not confirmed and provide relevant general guidance.</p>
+  <p>AI-generated responses may contain errors and should not automatically be treated as official game decisions or verified information.</p>
+
+  <h2>4. Owner-Only Commands</h2>
+  <p>Administrative and management commands are restricted to authorised Grand CC Manager bot owners.</p>
+  <p>These commands may include moderation configuration, server management, broadcasting, backup creation and other administrative functions.</p>
+  <p>Ordinary server members do not have access to these owner-only controls.</p>
+
+  <h2>5. Moderation Evidence and Records</h2>
+  <p>When the bot detects a violation and takes moderation action, relevant evidence may be submitted to a Discord channel configured for moderation.</p>
+  <p>Moderation records may include warning information, user identifiers, server identifiers, moderator identifiers, reasons and timestamps.</p>
+  <p>Server administrators are responsible for configuring appropriate channel permissions and managing evidence available within their servers.</p>
+
+  <h2>6. Backups</h2>
+  <p>The <code>/backup</code> command is restricted to authorised bot owners.</p>
+  <p>It creates a JSON backup from the bot's existing JSON data files and sends the resulting file as an ephemeral Discord response to the authorised person who runs the command.</p>
+  <p>The command does not explicitly save an additional backup file to the hosting environment. However, the original application data files remain stored in the bot's configured data directory.</p>
+  <p>Anyone receiving a backup must handle it securely because it may contain moderation records and server configuration information.</p>
+
+  <h2>7. Server Administrator Responsibilities</h2>
+  <p>Server owners and administrators are responsible for:</p>
+  <ul>
+    <li>Configuring moderation settings and word lists appropriately.</li>
+    <li>Maintaining suitable bot permissions.</li>
+    <li>Choosing appropriate moderation evidence channels.</li>
+    <li>Informing their communities about relevant moderation practices.</li>
+    <li>Reviewing automated moderation decisions.</li>
+    <li>Ensuring their use of the bot complies with applicable laws and Discord policies.</li>
+  </ul>
+
+  <h2>8. Acceptable Use</h2>
+  <p>You must not use Grand CC Manager to:</p>
+  <ul>
+    <li>Harass, threaten or unlawfully target individuals.</li>
+    <li>Violate Discord's Terms of Service or Community Guidelines.</li>
+    <li>Exploit or interfere with the bot or its infrastructure.</li>
+    <li>Attempt to gain unauthorised access to owner-only commands.</li>
+    <li>Abuse the bot's moderation, AI or broadcasting functionality.</li>
+  </ul>
+
+  <h2>9. Availability and Changes</h2>
+  <p>Grand CC Manager is provided on an evolving basis. Features may be modified, suspended or discontinued without guaranteeing uninterrupted availability.</p>
+  <p>These Terms may be updated when the bot's functionality or policies change.</p>
+
+  <h2>10. Disclaimer</h2>
+  <p>Grand CC Manager is provided without guarantees that automated moderation or AI-generated answers will always be accurate.</p>
+  <p>The bot should not be considered a replacement for human moderation or official game support.</p>
+  <p>Nothing in these Terms excludes rights or liabilities that cannot legally be excluded.</p>
+
+  <h2>11. Contact</h2>
+  <p>For questions about these Terms, contact:</p>
+  <p><strong>Grand CC Manager Developer</strong></p>
+  <p>Email: <a href="mailto:christinegomez440@gmail.com">christinegomez440@gmail.com</a></p>
+</main>
+</body>
+</html>
