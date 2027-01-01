@@ -20,8 +20,9 @@ async function issueWarning(
     reason
   );
 
-  // Warnings are recorded but never trigger a permanent ban.
   const warningLimit = options.warningLimit || 3;
+  let banned = false;
+  let banError = null;
 
   console.log(
     `[WARNING SYSTEM] ${user.tag}: ${warnings.length} warnings`
@@ -32,7 +33,6 @@ async function issueWarning(
       ? 'Grand CC Manager (Auto Moderation)'
       : moderatorId;
 
-  // Log the warning in the evidence channel.
   await logModerationAction(client, guild, {
     action: 'Warning',
     player: `${user.tag} (${user.id})`,
@@ -41,7 +41,6 @@ async function issueWarning(
     extra: `Total warnings: ${warnings.length}`
   });
 
-  // Keep the existing general log.
   await log(
     client,
     `WARNING ISSUED\n` +
@@ -51,10 +50,52 @@ async function issueWarning(
     `Reason: ${reason}`
   );
 
+  // Automatic permanent ban, only when enabled for this server.
+  if (
+    options.autoBan === true &&
+    warnings.length >= warningLimit
+  ) {
+    try {
+      await guild.members.ban(user.id, {
+        reason: `Automatic ban: reached ${warningLimit} warnings.`
+      });
+
+      banned = true;
+
+      await logModerationAction(client, guild, {
+        action: 'Automatic Ban',
+        player: `${user.tag} (${user.id})`,
+        moderator: 'Grand CC Manager (Auto Moderation)',
+        reason: `Reached ${warningLimit} warnings.`,
+        extra: 'Permanently banned automatically.'
+      });
+
+      await log(
+        client,
+        `AUTOMATIC BAN\n` +
+        `Player: ${user.tag} (${user.id})\n` +
+        `Server: ${guild.name}\n` +
+        `Reason: Reached ${warningLimit} warnings.`
+      );
+
+    } catch (error) {
+      banError = error.message;
+
+      console.error(
+        `[WARNING SYSTEM] Automatic ban failed for ${user.tag}:`,
+        error
+      );
+    }
+  }
+
   const embed = new EmbedBuilder()
-    .setColor(0xF1C40F)
-    .setTitle('⚠️ Warning Notice')
-    .setDescription(`${user} has been warned.`)
+    .setColor(banned ? 0xE74C3C : 0xF1C40F)
+    .setTitle(banned ? '🔨 Automatic Ban' : '⚠️ Warning Notice')
+    .setDescription(
+      banned
+        ? `${user} received their ${warningLimit}th warning and was permanently banned.`
+        : `${user} has been warned.`
+    )
     .addFields(
       {
         name: 'Total Warnings',
@@ -68,7 +109,6 @@ async function issueWarning(
     )
     .setTimestamp();
 
-  // Public warning notice.
   if (channel) {
     try {
       await channel.send({
@@ -81,14 +121,17 @@ async function issueWarning(
     }
   }
 
-  // Private warning notice.
   try {
     await user.send({ embeds: [embed] });
   } catch (error) {
     console.log(`[WARNING SYSTEM] Could not DM ${user.tag}`);
   }
 
-  return { warnings };
+  return {
+    warnings,
+    banned,
+    banError
+  };
 }
 
 module.exports = { issueWarning };
