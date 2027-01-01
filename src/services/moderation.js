@@ -346,7 +346,12 @@ async function issueAutoWarning(message, reason, policy, settings) {
           // Auto-Ban has its own independent switch.
           autoBan: settings.features.autoBan === true,
           warningLimit: 3
-        }
+          publicReason: reason.startsWith(
+    'Using prohibited abusive language.'
+  )
+    ? 'Using prohibited abusive language.'
+    : reason
+}
       );
     } catch (error) {
       console.error(
