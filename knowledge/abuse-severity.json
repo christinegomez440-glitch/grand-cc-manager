@@ -1,0 +1,11 @@
+
+{
+  "default": "moderate",
+  "durations_ms": {
+    "low": 1200000,
+    "moderate": 1800000,
+    "high": 7200000,
+    "extreme": 86400000
+  },
+  "words": {}
+}
