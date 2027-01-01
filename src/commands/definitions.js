@@ -23,13 +23,11 @@ const guildOnly = builder =>
 const ownerDM = builder =>
   builder
     .setIntegrationTypes(
-      ApplicationIntegrationType.GuildInstall,
-      ApplicationIntegrationType.UserInstall
+      ApplicationIntegrationType.GuildInstall
     )
     .setContexts(
       InteractionContextType.Guild,
-      InteractionContextType.BotDM,
-      InteractionContextType.PrivateChannel
+      InteractionContextType.BotDM
     );
 
 const addServerOption = builder =>
