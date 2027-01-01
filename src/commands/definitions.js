@@ -28,7 +28,8 @@ const ownerDM = builder =>
     )
     .setContexts(
       InteractionContextType.Guild,
-      InteractionContextType.BotDM
+      InteractionContextType.BotDM,
+      InteractionContextType.PrivateChannel
     );
 
 const addServerOption = builder =>
