@@ -6,7 +6,6 @@ const { dataDir } = require('../config');
 const absoluteDir = path.resolve(dataDir);
 const statePath = path.join(absoluteDir, 'moderation-state.json');
 
-// Default feature settings when moderation is activated.
 const DEFAULT_SETTINGS = {
   active: false,
   features: {
@@ -15,7 +14,8 @@ const DEFAULT_SETTINGS = {
     serverAdvertising: true,
     abusiveLanguage: true,
     autoWarnings: true,
-    autoMute: true
+    autoBan: false,
+    autoMute: false
   }
 };
 
@@ -31,10 +31,7 @@ function readState() {
     };
   } catch (error) {
     if (error.code !== 'ENOENT') {
-      console.error(
-        '[MODERATION SETTINGS] Could not read settings:',
-        error.message
-      );
+      console.error('[MODERATION SETTINGS] Read error:', error.message);
     }
 
     return { guilds: {} };
@@ -46,12 +43,7 @@ function writeState(state) {
 
   const tempPath = `${statePath}.tmp`;
 
-  fs.writeFileSync(
-    tempPath,
-    JSON.stringify(state, null, 2),
-    'utf8'
-  );
-
+  fs.writeFileSync(tempPath, JSON.stringify(state, null, 2), 'utf8');
   fs.renameSync(tempPath, statePath);
 }
 
@@ -62,29 +54,13 @@ function getModerationSettings(guildId) {
 
   const state = readState();
   const saved = state.guilds[guildId] || {};
-  const savedFeatures = saved.features || {};
-
-  // Migrate the old autoBan setting to autoMute.
-  // An existing autoMute setting always takes priority.
-  const autoMute =
-    typeof savedFeatures.autoMute === 'boolean'
-      ? savedFeatures.autoMute
-      : typeof savedFeatures.autoBan === 'boolean'
-        ? savedFeatures.autoBan
-        : DEFAULT_SETTINGS.features.autoMute;
-
-  const features = {
-    ...DEFAULT_SETTINGS.features,
-    ...savedFeatures,
-    autoMute
-  };
-
-  // Remove the old setting from the returned configuration.
-  delete features.autoBan;
 
   return {
     active: saved.active === true,
-    features
+    features: {
+      ...DEFAULT_SETTINGS.features,
+      ...(saved.features || {})
+    }
   };
 }
 
@@ -93,12 +69,8 @@ function isModerationActive(guildId) {
 }
 
 function setModerationActive(guildId, active) {
-  if (!guildId || typeof guildId !== 'string') {
-    throw new TypeError('A valid server ID is required.');
-  }
-
-  if (typeof active !== 'boolean') {
-    throw new TypeError('Moderation state must be true or false.');
+  if (!guildId || typeof active !== 'boolean') {
+    throw new TypeError('A valid server ID and boolean state are required.');
   }
 
   const state = readState();
@@ -107,11 +79,6 @@ function setModerationActive(guildId, active) {
   state.guilds[guildId].active = active;
 
   writeState(state);
-
-  console.log(
-    `[MODERATION SETTINGS] Server ${guildId}: ${active ? 'ACTIVATED' : 'DEACTIVATED'}`
-  );
-
   return active;
 }
 
@@ -120,10 +87,7 @@ function setFeatureEnabled(guildId, feature, enabled) {
     throw new TypeError('A valid server ID is required.');
   }
 
-  if (!Object.prototype.hasOwnProperty.call(
-    DEFAULT_SETTINGS.features,
-    feature
-  )) {
+  if (!Object.prototype.hasOwnProperty.call(DEFAULT_SETTINGS.features, feature)) {
     throw new Error(`Unknown moderation feature: ${feature}`);
   }
 
@@ -135,16 +99,12 @@ function setFeatureEnabled(guildId, feature, enabled) {
 
   state.guilds[guildId] ||= {};
   state.guilds[guildId].features ||= {};
-
-  // Remove the obsolete autoBan setting.
-  delete state.guilds[guildId].features.autoBan;
-
   state.guilds[guildId].features[feature] = enabled;
 
   writeState(state);
 
   console.log(
-    `[MODERATION SETTINGS] Server ${guildId}: ${feature} ${enabled ? 'ON' : 'OFF'}`
+    `[MODERATION SETTINGS] ${guildId}: ${feature} ${enabled ? 'ON' : 'OFF'}`
   );
 
   return enabled;
