@@ -1,6 +1,7 @@
-const { SlashCommandBuilder, PermissionFlagsBits } = require('discord.js');
+
 const {
   SlashCommandBuilder,
+  PermissionFlagsBits,
   InteractionContextType,
   ApplicationIntegrationType
 } = require('discord.js');
@@ -19,7 +20,7 @@ const guildOnly = builder =>
     .setIntegrationTypes(ApplicationIntegrationType.GuildInstall)
     .setContexts(InteractionContextType.Guild);
 
-const guildAndDM = builder =>
+const ownerDM = builder =>
   builder
     .setIntegrationTypes(
       ApplicationIntegrationType.GuildInstall,
@@ -29,11 +30,6 @@ const guildAndDM = builder =>
       InteractionContextType.Guild,
       InteractionContextType.BotDM
     );
-
-const ownerDM = builder =>
-  builder
-    .setIntegrationTypes(ApplicationIntegrationType.UserInstall)
-    .setContexts(InteractionContextType.BotDM);
 
 const addServerOption = builder =>
   builder.addStringOption(option =>
@@ -115,7 +111,6 @@ const commands = [
       )
   ),
 
-  
   guildOnly(
     new SlashCommandBuilder()
       .setName('clearwarns')
@@ -127,7 +122,6 @@ const commands = [
           .setRequired(true)
       )
   ),
-
 
   ownerDM(
     new SlashCommandBuilder()
