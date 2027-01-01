@@ -15,7 +15,7 @@ const DEFAULT_SETTINGS = {
     serverAdvertising: true,
     abusiveLanguage: true,
     autoWarnings: true,
-    autoBan: true
+    autoMute: true
   }
 };
 
@@ -62,13 +62,29 @@ function getModerationSettings(guildId) {
 
   const state = readState();
   const saved = state.guilds[guildId] || {};
+  const savedFeatures = saved.features || {};
+
+  // Migrate the old autoBan setting to autoMute.
+  // An existing autoMute setting always takes priority.
+  const autoMute =
+    typeof savedFeatures.autoMute === 'boolean'
+      ? savedFeatures.autoMute
+      : typeof savedFeatures.autoBan === 'boolean'
+        ? savedFeatures.autoBan
+        : DEFAULT_SETTINGS.features.autoMute;
+
+  const features = {
+    ...DEFAULT_SETTINGS.features,
+    ...savedFeatures,
+    autoMute
+  };
+
+  // Remove the old setting from the returned configuration.
+  delete features.autoBan;
 
   return {
     active: saved.active === true,
-    features: {
-      ...DEFAULT_SETTINGS.features,
-      ...(saved.features || {})
-    }
+    features
   };
 }
 
@@ -119,6 +135,10 @@ function setFeatureEnabled(guildId, feature, enabled) {
 
   state.guilds[guildId] ||= {};
   state.guilds[guildId].features ||= {};
+
+  // Remove the obsolete autoBan setting.
+  delete state.guilds[guildId].features.autoBan;
+
   state.guilds[guildId].features[feature] = enabled;
 
   writeState(state);
