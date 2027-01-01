@@ -32,13 +32,35 @@ const {
   setFeatureEnabled
 } = require('./services/moderationSwitch');
 
+// ==========================================
+// OWNER AUTHORISATION
+// ==========================================
+
+// Normalize configured owner IDs and compare them consistently.
+const OWNER_IDS = new Set(
+  config.ownerIds.map(id => String(id).trim())
+);
+
+function isOwner(userId) {
+  return OWNER_IDS.has(String(userId).trim());
+}
+
 if (
-  config.ownerIds.length < 1 ||
-  config.ownerIds.some(id => !/^\d{17,20}$/.test(id))
+  OWNER_IDS.size < 1 ||
+  [...OWNER_IDS].some(id => !/^\d{17,20}$/.test(id))
 ) {
   throw new Error(
     'Set OWNER_IDS to one or more valid Discord user IDs in FadeHost environment variables.'
   );
+}
+
+function logOwnerCheck(userId, commandName) {
+  console.log('[OWNER AUTH]', {
+    command: commandName,
+    userIdLast4: String(userId).slice(-4),
+    authorised: isOwner(userId),
+    configuredOwnerCount: OWNER_IDS.size
+  });
 }
 
 const pendingAnnouncements = new Map();
@@ -64,7 +86,7 @@ const client = new Client({
 client.once(Events.ClientReady, async readyClient => {
   console.log(`Logged in as ${readyClient.user.tag}`);
   console.log(
-    `Management command allowlist contains ${config.ownerIds.length} user(s).`
+    `Management command allowlist contains ${OWNER_IDS.size} user(s).`
   );
 
   console.log('[CLEANUP] Checking approved servers...');
@@ -115,7 +137,9 @@ client.on(Events.InteractionCreate, async interaction => {
     interaction.isModalSubmit() &&
     interaction.customId.startsWith('say_message_')
   ) {
-    if (!config.ownerIds.includes(interaction.user.id)) {
+    logOwnerCheck(interaction.user.id, 'say modal');
+
+    if (!isOwner(interaction.user.id)) {
       return interaction.reply({
         content: 'You are not authorised.'
       });
@@ -211,7 +235,9 @@ client.on(Events.InteractionCreate, async interaction => {
     interaction.isModalSubmit() &&
     interaction.customId.startsWith('dm_message_')
   ) {
-    if (!config.ownerIds.includes(interaction.user.id)) {
+    logOwnerCheck(interaction.user.id, 'dm modal');
+
+    if (!isOwner(interaction.user.id)) {
       return interaction.reply({
         content: 'You are not authorised.'
       });
@@ -306,7 +332,9 @@ client.on(Events.InteractionCreate, async interaction => {
     interaction.isModalSubmit() &&
     interaction.customId.startsWith('announceall_message_')
   ) {
-    if (!config.ownerIds.includes(interaction.user.id)) {
+    logOwnerCheck(interaction.user.id, 'announceall modal');
+
+    if (!isOwner(interaction.user.id)) {
       return interaction.reply({
         content: 'You are not authorised.'
       });
@@ -450,9 +478,11 @@ client.on(Events.InteractionCreate, async interaction => {
 
   if (!interaction.isChatInputCommand()) return;
 
+  logOwnerCheck(interaction.user.id, interaction.commandName);
+
   if (
     interaction.commandName !== 'clearwarns' &&
-    !config.ownerIds.includes(interaction.user.id)
+    !isOwner(interaction.user.id)
   ) {
     return interaction.reply({
       content: 'You are not authorised to use this bot command.',
@@ -1670,7 +1700,6 @@ client.on(Events.InteractionCreate, async interaction => {
         });
       }
 
-      // Read the independent Auto-Ban setting for this server.
       const settings = getModerationSettings(interaction.guildId);
 
       const result = await issueWarning(
