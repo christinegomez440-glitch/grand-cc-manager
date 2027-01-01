@@ -270,7 +270,6 @@ function getAbuseSeverity(text, blockedWords = []) {
   const levels = ['extreme', 'high', 'moderate', 'low'];
 
   for (const matchedWord of matchedWords) {
-    // Supports the words object in abuse-severity.json.
     const configuredLevel = severityConfig.words?.[matchedWord];
 
     if (levels.includes(configuredLevel)) {
@@ -284,7 +283,7 @@ function getAbuseSeverity(text, blockedWords = []) {
     }
   }
 
-  // Also supports severity arrays if you use them.
+  // Also support severity arrays.
   for (const level of levels) {
     const severityWords = Array.isArray(severityConfig[level])
       ? severityConfig[level].map(normaliseText)
@@ -318,7 +317,7 @@ function getAbuseSeverity(text, blockedWords = []) {
 
 // Handle a detected violation.
 async function issueAutoWarning(message, reason, policy, settings) {
-  // Save evidence before deleting the original message.
+  // Save full evidence before deleting the original message.
   await logEvidence(message, reason);
 
   if (policy.delete_message) {
@@ -332,9 +331,12 @@ async function issueAutoWarning(message, reason, policy, settings) {
     }
   }
 
-  // Automatic warnings have their own independent switch.
   if (policy.warn && settings.features.autoWarnings) {
     try {
+      const isAbusiveLanguage = reason.startsWith(
+        'Using prohibited abusive language.'
+      );
+
       await issueWarning(
         message.guild,
         message.author,
@@ -343,15 +345,15 @@ async function issueAutoWarning(message, reason, policy, settings) {
         message.client,
         message.channel,
         {
-          // Auto-Ban has its own independent switch.
           autoBan: settings.features.autoBan === true,
-          warningLimit: 3
-          publicReason: reason.startsWith(
-    'Using prohibited abusive language.'
-  )
-    ? 'Using prohibited abusive language.'
-    : reason
-}
+          warningLimit: 3,
+
+          // Hide the matched word in public warning messages.
+          // Keep the complete reason in private moderation logs.
+          publicReason: isAbusiveLanguage
+            ? 'Using prohibited abusive language.'
+            : reason
+        }
       );
     } catch (error) {
       console.error(
@@ -540,7 +542,6 @@ async function handleMessage(message) {
       `Severity: ${severity.level.toUpperCase()}. ` +
       `Matched word: ${severity.word}.`;
 
-    // Keep the existing evidence, deletion and warning system.
     await issueAutoWarning(
       message,
       reason,
@@ -548,7 +549,7 @@ async function handleMessage(message) {
       settings
     );
 
-    // Automatic mute has its own independent toggle.
+    // Independent automatic mute switch.
     if (settings.features.autoMute) {
       await applyAbuseMute(message, severity);
     }
