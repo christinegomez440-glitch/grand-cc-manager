@@ -33,6 +33,7 @@ async function issueWarning(
       ? 'Grand CC Manager (Auto Moderation)'
       : moderatorId;
 
+  // Keep the complete reason in moderator evidence logs.
   await logModerationAction(client, guild, {
     action: 'Warning',
     player: `${user.tag} (${user.id})`,
@@ -88,6 +89,9 @@ async function issueWarning(
     }
   }
 
+  // Public-facing reason can be different from the private evidence reason.
+  const publicReason = options.publicReason || reason;
+
   const embed = new EmbedBuilder()
     .setColor(banned ? 0xE74C3C : 0xF1C40F)
     .setTitle(banned ? '🔨 Automatic Ban' : '⚠️ Warning Notice')
@@ -104,7 +108,7 @@ async function issueWarning(
       },
       {
         name: 'Reason',
-        value: String(reason).slice(0, 1024)
+        value: String(publicReason).slice(0, 1024)
       }
     )
     .setTimestamp();
