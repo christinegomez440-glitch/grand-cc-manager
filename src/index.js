@@ -1,3 +1,4 @@
+
 const {
   handleAiMessage,
   getAiChannels,
@@ -60,7 +61,6 @@ const client = new Client({
   ]
 });
 
-
 client.once(Events.ClientReady, async readyClient => {
   console.log(`Logged in as ${readyClient.user.tag}`);
   console.log(
@@ -93,7 +93,6 @@ client.once(Events.ClientReady, async readyClient => {
   }
 });
 
-
 client.on(Events.MessageCreate, message => {
   handleMessage(message).catch(error =>
     console.error('Moderation error:', error)
@@ -109,7 +108,7 @@ client.on(Events.MessageCreate, message => {
 client.on(Events.InteractionCreate, async interaction => {
 
   // ==========================================
-  // /say MODAL: PREVIEW AND CONFIRMATION
+  // /SAY MODAL
   // ==========================================
 
   if (
@@ -205,7 +204,7 @@ client.on(Events.InteractionCreate, async interaction => {
   }
 
   // ==========================================
-  // /DM MODAL: PREVIEW AND CONFIRMATION
+  // /DM MODAL
   // ==========================================
 
   if (
@@ -300,7 +299,7 @@ client.on(Events.InteractionCreate, async interaction => {
   }
 
   // ==========================================
-  // /ANNOUNCEALL MODAL: PREVIEW AND CONFIRM
+  // /ANNOUNCEALL MODAL
   // ==========================================
 
   if (
@@ -446,27 +445,26 @@ client.on(Events.InteractionCreate, async interaction => {
   }
 
   // ==========================================
-  // ONLY HANDLE SLASH COMMANDS BELOW THIS POINT
+  // SLASH COMMANDS
   // ==========================================
 
   if (!interaction.isChatInputCommand()) return;
 
   if (
-  interaction.commandName !== 'clearwarns' &&
-  !config.ownerIds.includes(interaction.user.id)
-) {
-  return interaction.reply({
-    content: 'You are not authorised to use this bot command.',
-    ephemeral: interaction.inGuild()
-  }).catch(() => {});
-}
+    interaction.commandName !== 'clearwarns' &&
+    !config.ownerIds.includes(interaction.user.id)
+  ) {
+    return interaction.reply({
+      content: 'You are not authorised to use this bot command.',
+      ephemeral: interaction.inGuild()
+    }).catch(() => {});
+  }
 
   try {
     const { commandName } = interaction;
 
-    
     // ==========================================
-    // AUTOMATIC MODERATION SWITCH
+    // /ACTIVATE
     // ==========================================
 
     if (commandName === 'activate') {
@@ -496,6 +494,10 @@ client.on(Events.InteractionCreate, async interaction => {
       });
     }
 
+    // ==========================================
+    // /DEACTIVATE
+    // ==========================================
+
     if (commandName === 'deactivate') {
       const serverId = interaction.options.getString('server_id', true);
 
@@ -522,7 +524,6 @@ client.on(Events.InteractionCreate, async interaction => {
         ephemeral: true
       });
     }
-
 
     // ==========================================
     // /MODSETTINGS
@@ -553,7 +554,8 @@ client.on(Events.InteractionCreate, async interaction => {
         serverAdvertising: 'Server advertising',
         abusiveLanguage: 'Abusive language',
         autoWarnings: 'Automatic warnings',
-        autoBan: 'Automatic ban at 3 warnings'
+        autoBan: 'Automatic ban after 3 warnings',
+        autoMute: 'Severity-based automatic mute'
       };
 
       const settings = getModerationSettings(serverId);
@@ -644,7 +646,7 @@ client.on(Events.InteractionCreate, async interaction => {
     }
 
     // ==========================================
-    // /AICHANNELS — PAGINATION
+    // /AICHANNELS
     // ==========================================
 
     if (commandName === 'aichannels') {
@@ -687,7 +689,6 @@ client.on(Events.InteractionCreate, async interaction => {
 
       const PAGE_SIZE = 25;
       const totalPages = Math.ceil(textChannels.length / PAGE_SIZE);
-
       const currentChannels = getAiChannels(serverId);
 
       const selectedChannels = new Set(
@@ -787,7 +788,6 @@ client.on(Events.InteractionCreate, async interaction => {
           if (selected.customId === `aichannels_select_${interaction.id}`) {
             const pageChannelIds = getPageChannels().map(channel => channel.id);
 
-            // Change selections only on the current page.
             for (const id of pageChannelIds) {
               selectedChannels.delete(id);
             }
@@ -874,8 +874,11 @@ client.on(Events.InteractionCreate, async interaction => {
       }
     }
 
+    // ==========================================
+    // /SETTINGS
+    // ==========================================
 
-    if (interaction.commandName === 'settings') {
+    if (commandName === 'settings') {
       const serverId = interaction.options.getString('server_id', true);
 
       if (!APPROVED_SERVER_IDS.includes(serverId)) {
@@ -895,7 +898,8 @@ client.on(Events.InteractionCreate, async interaction => {
         serverAdvertising: 'Server Advertising',
         abusiveLanguage: 'Abusive Language',
         autoWarnings: 'Automatic Warnings',
-        autoBan: 'Automatic Ban'
+        autoBan: 'Automatic Ban after 3 Warnings',
+        autoMute: 'Severity-Based Automatic Mute'
       };
 
       const featureStatus = Object.entries(featureNames)
@@ -927,8 +931,7 @@ client.on(Events.InteractionCreate, async interaction => {
     // /HELP
     // ==========================================
 
-    
-    if (interaction.commandName === 'help') {
+    if (commandName === 'help') {
       const helpMessage = `
 🤖 **GRAND CC MANAGER — COMMANDS**
 
@@ -971,7 +974,11 @@ client.on(Events.InteractionCreate, async interaction => {
       });
     }
 
-    if (interaction.commandName === 'backup') {
+    // ==========================================
+    // /BACKUP
+    // ==========================================
+
+    if (commandName === 'backup') {
       try {
         const fs = require('node:fs');
         const path = require('node:path');
@@ -1047,13 +1054,11 @@ client.on(Events.InteractionCreate, async interaction => {
       }
     }
 
-
     // ==========================================
     // /STATUS
     // ==========================================
 
-   
-    if (interaction.commandName === 'status') {
+    if (commandName === 'status') {
       const statusLines = await Promise.all(
         APPROVED_SERVER_IDS.map(async serverId => {
           let serverName = `Server ${serverId}`;
@@ -1327,7 +1332,6 @@ client.on(Events.InteractionCreate, async interaction => {
         });
 
         const guild = await client.guilds.fetch(selected.values[0]);
-
         const members = await guild.members.fetch();
 
         const memberMenu = new StringSelectMenuBuilder()
@@ -1558,9 +1562,8 @@ client.on(Events.InteractionCreate, async interaction => {
       return;
     }
 
-    
     // ==========================================
-    // MODERATION: KICK / BAN / MUTE
+    // KICK / BAN / MUTE
     // ==========================================
 
     if (
@@ -1617,7 +1620,6 @@ client.on(Events.InteractionCreate, async interaction => {
         extra = `Duration: ${minutes} minute(s)`;
       }
 
-      // Log successful action in the green evidence channel.
       await logModerationAction(client, interaction.guild, {
         action: actionName,
         player: `${user.tag} (${user.id})`,
@@ -1626,7 +1628,6 @@ client.on(Events.InteractionCreate, async interaction => {
         extra
       });
 
-      // Preserve existing general logging.
       await log(
         client,
         `${commandName.toUpperCase()}: ${user.tag} (${user.id}) by ${interaction.user.tag}. Reason: ${reason}`
@@ -1669,13 +1670,20 @@ client.on(Events.InteractionCreate, async interaction => {
         });
       }
 
+      // Read the independent Auto-Ban setting for this server.
+      const settings = getModerationSettings(interaction.guildId);
+
       const result = await issueWarning(
         interaction.guild,
         user,
         interaction.user.id,
         reason,
         client,
-        interaction.channel
+        interaction.channel,
+        {
+          autoBan: settings.features.autoBan,
+          warningLimit: 3
+        }
       );
 
       const total = result.warnings.length;
@@ -1696,7 +1704,7 @@ client.on(Events.InteractionCreate, async interaction => {
       }
 
       return interaction.reply({
-        content: `Warning ${total} of 3 issued to ${user.tag}.`,
+        content: `Warning ${total} recorded for ${user.tag}.`,
         ephemeral: true
       });
     }
@@ -1738,13 +1746,12 @@ client.on(Events.InteractionCreate, async interaction => {
         });
       }
 
-      // Allow only server Administrators.
-  if (!interaction.memberPermissions?.has('Administrator')) {
-    return interaction.reply({
-      content: 'You need Administrator permission to use this command.',
-      ephemeral: true
-    });
-  }
+      if (!interaction.memberPermissions?.has('Administrator')) {
+        return interaction.reply({
+          content: 'You need Administrator permission to use this command.',
+          ephemeral: true
+        });
+      }
 
       const user = interaction.options.getUser('member', true);
 
@@ -1770,14 +1777,10 @@ client.on(Events.InteractionCreate, async interaction => {
 
       return interaction.reply({
         content:
-          `Successfully cleared **${clearedCount}** warning(s) for ${user.tag}. Their warning count is now **0/3**.`,
+          `Successfully cleared **${clearedCount}** warning(s) for ${user.tag}. Their warning count is now **0**.`,
         ephemeral: true
       });
     }
-
-    // ==========================================
-    // COMMANDS NOT IMPLEMENTED YET
-    // ==========================================
 
     return interaction.reply({
       content: 'This command is not implemented yet.',
