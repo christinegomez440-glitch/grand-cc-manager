@@ -2,13 +2,15 @@
 const { PermissionFlagsBits } = require('discord.js');
 const fs = require('node:fs');
 const path = require('node:path');
+
 const { logEvidence } = require('./evidenceLogger');
 const { loadModerationRules } = require('./rules');
 const { issueWarning } = require('./warningManager');
 const { log } = require('./logging');
 const { getModerationSettings } = require('./moderationSwitch');
 
-// Load abusive words dictionary.
+// Load the original abusive words dictionary.
+// Do not modify knowledge/abusive-words.json.
 const abusiveWordsPath = path.join(
   __dirname,
   '../../knowledge/abusive-words.json'
@@ -17,8 +19,9 @@ const abusiveWordsPath = path.join(
 let dictionaryWords = [];
 
 try {
-  const fileContent = fs.readFileSync(abusiveWordsPath, 'utf8');
-  const parsedWords = JSON.parse(fileContent);
+  const parsedWords = JSON.parse(
+    fs.readFileSync(abusiveWordsPath, 'utf8')
+  );
 
   if (Array.isArray(parsedWords)) {
     dictionaryWords = parsedWords.filter(
@@ -40,6 +43,54 @@ try {
   );
 }
 
+// Load severity configuration.
+const severityPath = path.join(
+  __dirname,
+  '../../knowledge/abuse-severity.json'
+);
+
+let severityConfig = {
+  default: 'moderate',
+  durations_ms: {
+    low: 20 * 60 * 1000,
+    moderate: 30 * 60 * 1000,
+    high: 2 * 60 * 60 * 1000,
+    extreme: 24 * 60 * 60 * 1000
+  },
+  low: [],
+  moderate: [],
+  high: [],
+  extreme: []
+};
+
+try {
+  if (fs.existsSync(severityPath)) {
+    const parsed = JSON.parse(
+      fs.readFileSync(severityPath, 'utf8')
+    );
+
+    severityConfig = {
+      ...severityConfig,
+      ...parsed,
+      durations_ms: {
+        ...severityConfig.durations_ms,
+        ...(parsed.durations_ms || {})
+      }
+    };
+
+    console.log('[MODERATION] Abuse severity settings loaded.');
+  } else {
+    console.error(
+      '[MODERATION] abuse-severity.json is missing. Moderate severity will be used.'
+    );
+  }
+} catch (error) {
+  console.error(
+    '[MODERATION] Failed to load abuse-severity.json:',
+    error.message
+  );
+}
+
 // Track repeated individual mentions per user.
 const mentionTracker = new Map();
 
@@ -49,7 +100,6 @@ function checkMassTagging(message, policy) {
   const now = Date.now();
   const key = `${message.guild.id}:${message.author.id}`;
   const cooldown = (policy.cooldown_seconds || 30) * 1000;
-
   const mentions = message.mentions.users.size;
 
   if (mentions === 0) return false;
@@ -101,7 +151,6 @@ function containsOnlyGifLinks(text) {
   return urls.every(raw => {
     try {
       const url = cleanUrl(raw);
-
       const hostname = new URL(
         /^https?:\/\//i.test(url) ? url : `https://${url}`
       ).hostname.toLowerCase();
@@ -184,24 +233,75 @@ function containsBlockedLanguage(text, blockedWords = []) {
   ];
 
   return uniqueWords.some(word => {
-    // Ignore phrases containing multiple words.
     if (word.includes(' ')) return false;
-
-    // Match only the complete word.
     return messageWords.has(word);
   });
 }
 
+// Find the severity of the exact matched word.
+// Words not listed in the severity file are Moderate.
+function getAbuseSeverity(text, blockedWords = []) {
+  const messageWords = new Set(normaliseText(text).split(/\s+/));
+
+  const allBlockedWords = [
+    ...dictionaryWords,
+    ...blockedWords
+  ];
+
+  const matchedWords = [
+    ...new Set(
+      allBlockedWords
+        .filter(word => typeof word === 'string' && word.trim())
+        .map(word => normaliseText(word))
+        .filter(word => word && !word.includes(' ') && messageWords.has(word))
+    )
+  ];
+
+  const levels = ['extreme', 'high', 'moderate', 'low'];
+
+  for (const level of levels) {
+    const severityWords = Array.isArray(severityConfig[level])
+      ? severityConfig[level].map(normaliseText)
+      : [];
+
+    const matched = matchedWords.find(word =>
+      severityWords.includes(word)
+    );
+
+    if (matched) {
+      return {
+        level,
+        word: matched,
+        duration: severityConfig.durations_ms[level]
+      };
+    }
+  }
+
+  const fallback = severityConfig.default || 'moderate';
+  const safeLevel = ['low', 'moderate', 'high', 'extreme'].includes(fallback)
+    ? fallback
+    : 'moderate';
+
+  return {
+    level: safeLevel,
+    word: matchedWords[0] || 'unlisted word',
+    duration: severityConfig.durations_ms[safeLevel]
+  };
+}
+
 // Handle a detected violation.
 async function issueAutoWarning(message, reason, policy, settings) {
-  // Save evidence before the original message is deleted.
+  // Save evidence before deleting the original message.
   await logEvidence(message, reason);
 
   if (policy.delete_message) {
     try {
       await message.delete();
     } catch (error) {
-      console.error('[MODERATION] Message deletion failed:', error.message);
+      console.error(
+        '[MODERATION] Message deletion failed:',
+        error.message
+      );
     }
   }
 
@@ -216,12 +316,15 @@ async function issueAutoWarning(message, reason, policy, settings) {
         message.client,
         message.channel,
         {
-          autoBan: settings.features.autoBan,
+          autoBan: false,
           warningLimit: 3
         }
       );
     } catch (error) {
-      console.error('[MODERATION] Warning processing failed:', error);
+      console.error(
+        '[MODERATION] Warning processing failed:',
+        error
+      );
     }
   }
 
@@ -229,6 +332,56 @@ async function issueAutoWarning(message, reason, policy, settings) {
     message.client,
     `Auto-moderation: ${message.author.tag} (${message.author.id}) in #${message.channel.name}: ${reason}`
   );
+}
+
+// Automatic mute applies only to abusive-language violations.
+async function applyAbuseMute(message, severity) {
+  const duration = Number(severity.duration);
+
+  if (!Number.isFinite(duration) || duration <= 0) {
+    console.error('[MODERATION] Invalid mute duration.');
+    return;
+  }
+
+  try {
+    let member = message.member;
+
+    if (!member) {
+      member = await message.guild.members.fetch(message.author.id);
+    }
+
+    if (!member.moderatable) {
+      console.error(
+        `[MODERATION] Cannot mute ${message.author.tag}. Check bot permissions and role hierarchy.`
+      );
+      return;
+    }
+
+    const durationMinutes = Math.round(duration / 60000);
+
+    await member.timeout(
+      duration,
+      `Automatic abusive-language moderation: ${severity.level} severity`
+    );
+
+    const muteReason =
+      `Automatic mute applied to ${message.author.tag} (${message.author.id}). ` +
+      `Severity: ${severity.level.toUpperCase()}. ` +
+      `Duration: ${durationMinutes} minutes. ` +
+      `Matched word: ${severity.word}.`;
+
+    // Record the automatic mute in the evidence channel.
+    await logEvidence(message, muteReason);
+
+    await log(message.client, muteReason);
+
+    console.log(`[MODERATION] ${muteReason}`);
+  } catch (error) {
+    console.error(
+      '[MODERATION] Automatic mute failed:',
+      error
+    );
+  }
 }
 
 async function handleMessage(message) {
@@ -314,8 +467,10 @@ async function handleMessage(message) {
   const phrases = (adPolicy.detect_phrases || [])
     .map(x => x.toLowerCase());
 
-  const advertising = settings.features.serverAdvertising &&
-    adPolicy.enabled && (
+  const advertising =
+    settings.features.serverAdvertising &&
+    adPolicy.enabled &&
+    (
       (adPolicy.detect_invites && hasInvite(text)) ||
       phrases.some(phrase => text.toLowerCase().includes(phrase))
     );
@@ -342,12 +497,28 @@ async function handleMessage(message) {
       abusePolicy.blocked_words || []
     )
   ) {
+    const severity = getAbuseSeverity(
+      text,
+      abusePolicy.blocked_words || []
+    );
+
+    const reason =
+      `Using prohibited abusive language. ` +
+      `Severity: ${severity.level.toUpperCase()}. ` +
+      `Matched word: ${severity.word}.`;
+
+    // Keep the existing evidence, deletion and warning system.
     await issueAutoWarning(
       message,
-      'Using prohibited abusive language.',
+      reason,
       abusePolicy,
       settings
     );
+
+    // Automatic mute has its own independent toggle.
+    if (settings.features.autoMute) {
+      await applyAbuseMute(message, severity);
+    }
 
     return;
   }
