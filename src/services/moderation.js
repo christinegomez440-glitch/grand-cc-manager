@@ -57,6 +57,7 @@ let severityConfig = {
     high: 2 * 60 * 60 * 1000,
     extreme: 24 * 60 * 60 * 1000
   },
+  words: {},
   low: [],
   moderate: [],
   high: [],
@@ -75,6 +76,9 @@ try {
       durations_ms: {
         ...severityConfig.durations_ms,
         ...(parsed.durations_ms || {})
+      },
+      words: {
+        ...(parsed.words || {})
       }
     };
 
@@ -238,10 +242,12 @@ function containsBlockedLanguage(text, blockedWords = []) {
   });
 }
 
-// Find the severity of the exact matched word.
-// Words not listed in the severity file are Moderate.
+// Find severity of the exact matched word.
+// Unlisted words use Moderate severity.
 function getAbuseSeverity(text, blockedWords = []) {
-  const messageWords = new Set(normaliseText(text).split(/\s+/));
+  const messageWords = new Set(
+    normaliseText(text).split(/\s+/)
+  );
 
   const allBlockedWords = [
     ...dictionaryWords,
@@ -253,12 +259,32 @@ function getAbuseSeverity(text, blockedWords = []) {
       allBlockedWords
         .filter(word => typeof word === 'string' && word.trim())
         .map(word => normaliseText(word))
-        .filter(word => word && !word.includes(' ') && messageWords.has(word))
+        .filter(word =>
+          word &&
+          !word.includes(' ') &&
+          messageWords.has(word)
+        )
     )
   ];
 
   const levels = ['extreme', 'high', 'moderate', 'low'];
 
+  for (const matchedWord of matchedWords) {
+    // Supports the words object in abuse-severity.json.
+    const configuredLevel = severityConfig.words?.[matchedWord];
+
+    if (levels.includes(configuredLevel)) {
+      return {
+        level: configuredLevel,
+        word: matchedWord,
+        duration: Number(
+          severityConfig.durations_ms[configuredLevel]
+        )
+      };
+    }
+  }
+
+  // Also supports severity arrays if you use them.
   for (const level of levels) {
     const severityWords = Array.isArray(severityConfig[level])
       ? severityConfig[level].map(normaliseText)
@@ -272,20 +298,21 @@ function getAbuseSeverity(text, blockedWords = []) {
       return {
         level,
         word: matched,
-        duration: severityConfig.durations_ms[level]
+        duration: Number(severityConfig.durations_ms[level])
       };
     }
   }
 
   const fallback = severityConfig.default || 'moderate';
-  const safeLevel = ['low', 'moderate', 'high', 'extreme'].includes(fallback)
+
+  const safeLevel = levels.includes(fallback)
     ? fallback
     : 'moderate';
 
   return {
     level: safeLevel,
     word: matchedWords[0] || 'unlisted word',
-    duration: severityConfig.durations_ms[safeLevel]
+    duration: Number(severityConfig.durations_ms[safeLevel])
   };
 }
 
@@ -316,7 +343,8 @@ async function issueAutoWarning(message, reason, policy, settings) {
         message.client,
         message.channel,
         {
-          autoBan: false,
+          // Auto-Ban has its own independent switch.
+          autoBan: settings.features.autoBan === true,
           warningLimit: 3
         }
       );
